@@ -3,6 +3,7 @@
 import { FormNotebookPage, FormRecordNavigation, FormSectionConfig, FormView } from "@/components/core/views/shared/FormView";
 import { getUserAvatarColor, getUserInitial } from "@/lib/user-avatar";
 import { UserRecord } from "./userView";
+import { UserEmployeeActions } from "./UserEmployeeActions";
 
 interface UserFormViewProps {
   user: UserRecord;
@@ -226,6 +227,7 @@ export function UserFormView({
         { label: title },
       ]}
       recordNavigation={recordNavigation}
+      actions={!isNew && <UserEmployeeActions key={user._id} userId={user._id} dirty={dirty} saving={saving} />}
     />
   );
 }

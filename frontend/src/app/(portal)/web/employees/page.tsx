@@ -1,9 +1,5 @@
-import React from 'react'
+import { EmployeeWorkspace } from "@/components/core/views/employees/EmployeeWorkspace";
 
-const page = () => {
-  return (
-    <div>page</div>
-  )
+export default function Employees() {
+  return <EmployeeWorkspace timesheets={false} />;
 }
-
-export default page

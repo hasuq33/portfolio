@@ -1,5 +1,5 @@
 import mongoose, { Types } from 'mongoose';
-import { UserSchema } from './user.schema';
+import { UserSchema, type User } from './user.schema';
 
 describe('UserSchema company references', () => {
   it('uses a multi-company reference and an all-companies flag', () => {
@@ -30,7 +30,7 @@ describe('UserSchema company references', () => {
   });
 
   it('accepts multiple Company ObjectIds', async () => {
-    const UserModel = mongoose.model(`UserCompanyIdsTest${new Types.ObjectId()}`, UserSchema.clone());
+    const UserModel = mongoose.model<User>(`UserCompanyIdsTest${new Types.ObjectId()}`, UserSchema.clone());
     const companyIds = [new Types.ObjectId(), new Types.ObjectId()];
     const user = new UserModel({
       login: 'multi-company-test',

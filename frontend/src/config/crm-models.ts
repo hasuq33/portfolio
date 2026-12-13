@@ -10,6 +10,7 @@ const company: ConfigField = {
   widget: "select",
   required: true,
   readonlyAfterCreate: true,
+  clearOnChange: ["salesTeamId", "stageId", "userId", "teamLeaderId"],
   helpText: "The owning company is fixed after creation.",
   relation: {
     model: "Company",
@@ -22,10 +23,31 @@ const salesperson: ConfigField = {
   label: "Salesperson",
   widget: "select",
   emptyLabel: "Unassigned",
+  readonlyUnless: "canAssign",
   relation: {
     model: "User",
     apiBase: "/crm/lookups/users",
     labelField: "name",
+    searchable: true,
+    companyContextField: "companyId",
+    contextFields: { salesTeamId: "salesTeamId" },
+  },
+};
+const salesTeam = (opportunity: boolean): ConfigField => ({
+  name: "salesTeamId", label: "Sales team", widget: "select",
+  emptyLabel: "No sales team",
+  relation: {
+    model: "CrmSalesTeam", labelField: "name", searchable: true, companyField: "companyId",
+    domain: [["active", "=", true], [opportunity ? "useOpportunities" : "useLeads", "=", true]],
+  },
+});
+const stage: ConfigField = {
+  name: "stageId", label: "Stage", widget: "select",
+  emptyLabel: "Choose automatically",
+  relation: {
+    model: "CrmStage", apiBase: "/crm/lookups/stages", labelField: "name",
+    companyContextField: "companyId", contextFields: { salesTeamId: "salesTeamId" },
+    order: "sequence asc",
   },
 };
 const priority: ConfigField = {
@@ -86,10 +108,14 @@ const actions: ModelRecordAction[] = [
   {
     id: "convert",
     label: "Convert to Opportunity",
-    confirmation:
-      "Convert this lead while keeping its record ID, contact details, owner, tags and notes?",
+    confirmation: "Choose who will work on this opportunity. Its existing contact details, tags, notes and record ID will be kept.",
     endpoint: "/crm/leads/{id}/convert",
-    when: { type: "lead" },
+    when: { type: "lead", active: "true" },
+    prefill: ["salesTeamId", "userId", "stageId"],
+    fields: [
+      { ...salesTeam(true), clearOnChange: ["stageId"] }, salesperson,
+      { ...stage, label: "Initial opportunity stage", relation: { ...stage.relation!, domain: [["isWon", "=", false]] } },
+    ],
   },
   {
     id: "won",
@@ -102,10 +128,14 @@ const actions: ModelRecordAction[] = [
   {
     id: "lost",
     label: "Mark Lost",
-    confirmation: "Keep this opportunity in your history and mark it as lost.",
+    confirmation: "This opportunity will be removed from the active pipeline. It can be reopened from the Lost filter.",
     endpoint: "/crm/opportunities/{id}/status",
     payload: { status: "lost" },
-    reasonField: { name: "lostReason", label: "Lost reason" },
+    fields: [
+      { name: "lostReasonId", label: "Lost reason", widget: "select", emptyLabel: "No reason selected",
+        relation: { model: "CrmLostReason", labelField: "name", companyField: "companyId", domain: [["active", "=", true]] } },
+      { name: "notes", label: "Internal notes", widget: "textarea" },
+    ],
     when: { type: "opportunity", status: "open" },
   },
   {
@@ -150,15 +180,19 @@ const defaults = {
   country: "",
   companyId: null,
   userId: null,
+  salesTeamId: null,
   stageId: null,
   expectedRevenue: 0,
+  currencyCode: "",
   probability: 0,
   priority: "medium",
   tagIds: [],
   source: "",
   description: "",
+  internalNotes: "",
   dateDeadline: null,
   status: "open",
+  active: true,
 };
 
 function leadConfig(opportunity: boolean): ModelViewConfig {
@@ -179,17 +213,28 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
     createOnlyFields: ["type"],
     contextDefaults: { companyField: "companyId", userField: "userId" },
     recordPermissionsField: "_access",
+    serverAccess: true,
+    versionField: "version",
+    summaryFields: opportunity ? [
+      { name: "stageName", label: "Current stage", highlight: true },
+      { name: "expectedRevenue", label: "Expected revenue", suffixField: "currencyCode" },
+      { name: "probability", label: "Probability", suffix: "%" },
+    ] : undefined,
+    historyField: "history",
+    routeContextFields: { company: "companyId", team: "salesTeamId" },
     recordRoutes: {
       field: "type",
       routes: { lead: "/web/crm/leads", opportunity: "/web/crm/opportunities" },
     },
     actions,
     writableFields: Object.keys(defaults)
-      .filter((field) => field !== "status")
+      .filter((field) => field !== "status" && field !== "active")
       .concat("type"),
     search: {
       placeholder: `Search ${opportunity ? "opportunities" : "leads"}...`,
-      defaultView: "list",
+      defaultView: opportunity ? "kanban" : "list",
+      showViewLabels: true,
+      viewOptions: [{ value: "list", label: "List" }, { value: "kanban", label: "Kanban" }],
       searchableFields: [
         "name",
         "contactName",
@@ -239,9 +284,12 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
               className: "min-w-52",
             },
             { name: "companyName", label: "Customer", className: "min-w-36" },
+            { name: "activities", label: "Activities", kind: "activity", className: "min-w-48" },
             { name: "userId", label: "Salesperson", kind: "relation" },
+            { name: "salesTeamId", label: "Sales team", kind: "relation" },
             { name: "stageId", label: "Stage", kind: "relation" },
             { name: "expectedRevenue", label: "Expected revenue" },
+            { name: "currencyCode", label: "Currency" },
             { name: "probability", label: "Probability (%)" },
             { name: "priority", label: "Priority" },
             { name: "dateDeadline", label: "Expected closing", kind: "date" },
@@ -260,16 +308,19 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
               className: "min-w-52",
             },
             { name: "companyName", label: "Customer company" },
+            { name: "activities", label: "Activities", kind: "activity", className: "min-w-48" },
             { name: "contactName", label: "Contact" },
             { name: "email", label: "Email" },
             { name: "phone", label: "Phone" },
             { name: "userId", label: "Salesperson", kind: "relation" },
+            { name: "salesTeamId", label: "Sales team", kind: "relation" },
             { name: "priority", label: "Priority" },
             { name: "source", label: "Source" },
             { name: "createdAt", label: "Created", kind: "date" },
           ],
     },
     form: {
+      chatter: true,
       defaults: { ...defaults, type },
       sections: [
         {
@@ -298,7 +349,7 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
                     ),
                   },
                 ]
-              : [salesperson]),
+              : [salesTeam(false), salesperson]),
           ],
         },
         ...(opportunity
@@ -308,22 +359,7 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
                 title: "Pipeline",
                 description: "Stage and forecast for this opportunity.",
                 fields: [
-                  {
-                    name: "stageId",
-                    label: "Stage",
-                    widget: "select" as const,
-                    emptyLabel: "First active stage on save",
-                    relation: {
-                      model: "CrmStage",
-                      labelField: "name",
-                      companyField: "companyId",
-                      domain: [
-                        ["active", "=", true] as [string, string, unknown],
-                      ],
-                      order: "sequence asc",
-                      manageHref: "/web/crm/stages",
-                    },
-                  },
+                  stage,
                   {
                     name: "probability",
                     label: "Probability (%)",
@@ -344,7 +380,10 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
                     label: "Expected closing",
                     widget: "date" as const,
                   },
+                  { name: "currencyCode", label: "Currency code", widget: "text" as const, placeholder: "e.g. INR",
+                    helpText: "Enter the three-letter currency code for the expected revenue." },
                   priority,
+                  salesTeam(true),
                   salesperson,
                 ],
               },
@@ -371,6 +410,7 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
                   widget: "textarea",
                   colSpan: 2,
                 },
+                { name: "internalNotes", label: "Internal notes", widget: "textarea", colSpan: 2 },
               ],
             },
           ],
@@ -418,7 +458,7 @@ function leadConfig(opportunity: boolean): ModelViewConfig {
                 },
                 {
                   name: "lostReason",
-                  label: "Last lost reason",
+                  label: "Current lost reason",
                   widget: "textarea",
                   readonly: true,
                   colSpan: 2,
@@ -449,10 +489,12 @@ function referenceConfig(stage: boolean): ModelViewConfig {
           {
             name: "sequence",
             label: "Sequence",
+            helpText: "Lower numbers appear first on the pipeline. Leave gaps between stages for easier reordering.",
             widget: "number" as const,
             min: 0,
             step: 1,
           },
+          { name: "color", label: "Stage accent", widget: "color" as const },
           {
             name: "probability",
             label: "Suggested probability (%)",
@@ -461,9 +503,14 @@ function referenceConfig(stage: boolean): ModelViewConfig {
             max: 100,
           },
           { name: "active", label: "Active", widget: "switch" as const },
+          { name: "isWon", label: "Won stage", widget: "switch" as const,
+            helpText: "Moving to this stage marks the opportunity won and sets probability to 100%." },
+          { name: "salesTeamIds", label: "Restrict to sales teams", widget: "many2many" as const, colSpan: 2 as const,
+            helpText: "Empty means shared across the company.",
+            relation: { model: "CrmSalesTeam", labelField: "name", companyField: "companyId", domain: [["active", "=", true]] as [string, string, unknown][] } },
           {
             name: "fold",
-            label: "Fold in future pipeline",
+            label: "Folded in Kanban",
             widget: "switch" as const,
           },
         ]
@@ -490,6 +537,8 @@ function referenceConfig(stage: boolean): ModelViewConfig {
     contextDefaults: { companyField: "companyId" },
     writableFields: fields.map((f) => f.name),
     recordPermissionsField: "_access",
+    serverAccess: stage,
+    actions: stage ? [{ id: "delete-stage", label: "Delete stage", confirmation: "Permanently delete this unused stage?", endpoint: "/api/CrmStage/{id}", method: "DELETE", permission: "delete", when: { canDeleteStage: "true" }, destructive: true }] : undefined,
     search: {
       placeholder: "Search names...",
       defaultView: "list",
@@ -517,15 +566,72 @@ function referenceConfig(stage: boolean): ModelViewConfig {
             probability: 0,
             active: true,
             fold: false,
+            isWon: false,
+            salesTeamIds: [],
+            color: "",
           }
         : { name: "", companyId: null, color: "" },
       sections: [{ id: "general", title: stage ? "Stage" : "Tag", fields }],
     },
   };
 }
+const teamUserRelation = {
+  model: "User", apiBase: "/crm/lookups/users", labelField: "name",
+  companyContextField: "companyId", searchable: true,
+};
+const teamFields: ConfigField[] = [
+  { name: "name", label: "Team name", widget: "text", required: true, autoFocus: true },
+  { ...company, clearOnChange: ["teamLeaderId", "memberIds"] },
+  { name: "teamLeaderId", label: "Team leader", widget: "select", relation: teamUserRelation, required: true },
+  { name: "memberIds", label: "Team members", widget: "many2many", relation: teamUserRelation,
+    helpText: "The leader is already eligible to be assigned." },
+  { name: "description", label: "Description", widget: "textarea", colSpan: 2 },
+  { name: "useLeads", label: "Enable Leads", widget: "switch" },
+  { name: "useOpportunities", label: "Enable Opportunities", widget: "switch" },
+  { name: "active", label: "Active", widget: "switch" },
+];
+export const crmSalesTeamConfig: ModelViewConfig = {
+  model: "CrmSalesTeam", accessKey: "leads", route: "/web/crm/sales-teams",
+  title: "Sales Teams", singularTitle: "Sales Team", labelField: "name",
+  description: "Organize sales assignments and pipelines by company.",
+  breadcrumbs: [{ label: "CRM", href: "/web/crm" }],
+  contextDefaults: { companyField: "companyId" }, recordPermissionsField: "_access",
+  archiveField: "active", serverAccess: true, writableFields: teamFields.map(({ name }) => name),
+  search: { placeholder: "Search sales teams…", defaultView: "kanban", showViewLabels: true,
+    searchableFields: [{ name: "name", label: "Team name" }],
+    viewOptions: [{ value: "kanban", label: "Kanban" }, { value: "list", label: "List" }] },
+  list: { order: "name asc", fields: [
+    { name: "name", label: "Sales team", primary: true },
+    { name: "companyId", label: "Company", kind: "relation" },
+    { name: "teamLeaderId", label: "Leader", kind: "relation" },
+    { name: "memberIds", label: "Members", kind: "count" },
+    { name: "active", label: "Status", kind: "status" },
+  ] },
+  form: { defaults: { name: "", companyId: null, teamLeaderId: null, memberIds: [], description: "",
+    useLeads: true, useOpportunities: true, active: true },
+    sections: [{ id: "team", title: "Sales team", fields: teamFields }] },
+};
+const lostReasonFields: ConfigField[] = [
+  { name: "name", label: "Reason", widget: "text", autoFocus: true, required: true },
+  company, { name: "active", label: "Active", widget: "switch" },
+];
+const crmLostReasonConfig: ModelViewConfig = {
+  model: "CrmLostReason", accessKey: "leads", route: "/web/crm/lost-reasons",
+  title: "Lost Reasons", singularTitle: "Lost Reason", labelField: "name", archiveField: "active",
+  description: "Standard reasons for closing opportunities as lost.",
+  breadcrumbs: [{ label: "CRM", href: "/web/crm" }], serverAccess: true,
+  contextDefaults: { companyField: "companyId" }, recordPermissionsField: "_access",
+  writableFields: lostReasonFields.map(({ name }) => name),
+  search: { placeholder: "Search lost reasons…", defaultView: "list", searchableFields: [{ name: "name", label: "Reason" }] },
+  list: { order: "name asc", fields: [{ name: "name", label: "Reason", primary: true },
+    { name: "companyId", label: "Company", kind: "relation" }, { name: "active", label: "Status", kind: "status" }] },
+  form: { defaults: { name: "", companyId: null, active: true }, sections: [{ id: "reason", fields: lostReasonFields }] },
+};
 export const crmConfigs: Record<string, ModelViewConfig> = {
   leads: crmLeadConfig,
   opportunities: crmOpportunityConfig,
   stages: referenceConfig(true),
   tags: crmTagConfig,
+  "sales-teams": crmSalesTeamConfig,
+  "lost-reasons": crmLostReasonConfig,
 };

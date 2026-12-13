@@ -6,13 +6,17 @@ import {
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, SortOrder } from 'mongoose';
 import { BlogsService } from '../blogs/blogs.service';
+import { isCrmModel } from '../crm/crm.service';
 
 @Injectable()
 export class CommonService {
   constructor(@InjectConnection() private readonly connection: Connection, private readonly blogsService: BlogsService) {}
 
   private getModel(modelName: string): Model<any> {
-    if (['CrmLead', 'CrmStage', 'CrmTag'].includes(modelName)) {
+    if (modelName === 'Lead') {
+      throw new BadRequestException('Legacy leads are retained for offline review. Use CrmLead for CRM records.');
+    }
+    if (isCrmModel(modelName)) {
       throw new BadRequestException('CRM operations require an authenticated company context.');
     }
     const model = this.connection.model(modelName);

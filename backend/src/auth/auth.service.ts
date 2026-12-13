@@ -42,6 +42,8 @@ export interface AuthTokens {
 }
 
 export interface SafeUser {
+  accountType?: 'internal' | 'portal';
+  timezone?: string;
   _id: string;
   name?: string;
   login?: string;
@@ -218,15 +220,29 @@ export class AuthService {
   async forgotPassword(data: ForgotPasswordDto) {
     const user = await this.userModel.findOne({ email: data.email }).exec();
     if (!user) return { message: GENERIC_PASSWORD_RESET_MESSAGE };
+    await this.sendSetupLink(user, false);
+    return { message: GENERIC_PASSWORD_RESET_MESSAGE };
+  }
 
+  async sendSetupLink(user: HydratedDocument<User>, invite: boolean) {
+    if (!user.email || user.status === 'inactive') return false;
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
     const expiresMinutes = this.getResetExpiresMinutes();
     const expiresAt = new Date(Date.now() + expiresMinutes * 60_000);
 
-    await this.userModel
+    const saved = await this.userModel
       .updateOne(
-        { _id: user._id },
+        {
+          _id: user._id,
+          ...(invite && {
+            email: user.email,
+            status: 'active',
+            groupIds: { $size: 0 },
+            allowedToAllCompanies: { $ne: true },
+            companyIds: user.companyIds,
+          }),
+        },
         {
           $set: {
             passwordResetTokenHash: tokenHash,
@@ -236,9 +252,11 @@ export class AuthService {
       )
       .exec();
 
+    if (invite && !saved.matchedCount) return false;
     try {
       await this.mailService.sendPasswordResetEmail({
-        email: user.email ?? data.email,
+        email: user.email,
+        ...(invite && { invite: true }),
         name: user.name,
         token: rawToken,
         expiresMinutes,
@@ -256,9 +274,10 @@ export class AuthService {
         )
         .exec();
       this.logger.error('Password-reset email delivery failed.');
+      return false;
     }
 
-    return { message: GENERIC_PASSWORD_RESET_MESSAGE };
+    return true;
   }
 
   async resetPassword(data: ResetPasswordDto) {
@@ -426,7 +445,24 @@ export class AuthService {
   }
 
   private async toSafeUser(user: HydratedDocument<User>): Promise<SafeUser> {
+    const portal = user.accountType === 'portal';
+    const access: EffectiveAccess = portal
+      ? { menuItemIds: [], modelAccess: {}, currentCompanyId: null }
+      : await this.accessService.resolveUserAccess(user);
+    if (
+      !portal &&
+      !access.menuItemIds.includes('hr') &&
+      user.db?.models?.Employee &&
+      (await user.db.model('Employee').exists({
+        userId: user._id,
+        ...(!user.allowedToAllCompanies && {
+          companyId: { $in: user.companyIds },
+        }),
+      }))
+    )
+      access.menuItemIds.push('hr');
     return {
+      accountType: portal ? 'portal' : 'internal',
       _id: String(user._id),
       name: user.name,
       login: user.login,
@@ -437,9 +473,10 @@ export class AuthService {
       status: user.status,
       isVerified: user.isVerified,
       hasAvatar: user.hasAvatar,
+      timezone: user.timezone,
       updatedAt: (user as HydratedDocument<User> & { updatedAt?: Date })
         .updatedAt,
-      access: await this.accessService.resolveUserAccess(user),
+      access,
     };
   }
 }

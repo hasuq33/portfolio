@@ -394,7 +394,7 @@ export function UsersWorkspace({ recordId, readonly = false }: UsersWorkspacePro
 
   if (recordId) {
     return (
-      <main className="mx-auto w-full max-w-7xl p-3 sm:p-5 lg:p-6">
+      <main data-workspace className="mx-auto w-full max-w-7xl p-3 sm:p-5 lg:p-6">
         {formLoading ? (
           <FormViewSkeleton />
         ) : formData ? (

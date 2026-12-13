@@ -1,9 +1,9 @@
 import mongoose, { Types } from 'mongoose';
 import { MENU_ITEM_IDS } from '../access/access.constants';
-import { GroupSchema } from './groups.schema';
+import { GroupSchema, type Group } from './groups.schema';
 
 const createGroupModel = () =>
-  mongoose.model(`GroupSchemaTest${new Types.ObjectId()}`, GroupSchema.clone());
+  mongoose.model<Group>(`GroupSchemaTest${new Types.ObjectId()}`, GroupSchema.clone());
 
 describe('GroupSchema', () => {
   it('defines company, menu, model access, and archive fields', () => {

@@ -8,6 +8,7 @@ import {
   Post,
   Req,
   Res,
+  SetMetadata,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
@@ -62,9 +63,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const refreshToken = request.cookies?.[REFRESH_TOKEN_COOKIE] as
-      | string
-      | undefined;
+    const refreshToken = (
+      request.cookies as Record<string, string> | undefined
+    )?.[REFRESH_TOKEN_COOKIE];
     if (!refreshToken) {
       this.clearAuthCookies(response);
       throw new UnauthorizedException('Authentication is required.');
@@ -100,15 +101,16 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const refreshToken = request.cookies?.[REFRESH_TOKEN_COOKIE] as
-      | string
-      | undefined;
+    const refreshToken = (
+      request.cookies as Record<string, string> | undefined
+    )?.[REFRESH_TOKEN_COOKIE];
     const result = await this.authService.logout(refreshToken);
     this.clearAuthCookies(response);
     return result;
   }
 
   @Get('user')
+  @SetMetadata('portalRoute', true)
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')

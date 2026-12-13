@@ -17,6 +17,7 @@ export function ListView<TRecord>({
   emptyDescription = "Try changing your search or filters.",
 }: ListViewProps<TRecord>) {
   const openWithKeyboard = (event: KeyboardEvent<HTMLTableRowElement>, record: TRecord) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onOpenRecord(record);
@@ -50,7 +51,9 @@ export function ListView<TRecord>({
                 key={getRecordId(record)}
                 role="button"
                 tabIndex={0}
-                onClick={() => onOpenRecord(record)}
+                onClick={(event) => {
+                  if (!(event.target instanceof Element) || !event.target.closest("button,input,a,select,[role='menuitem']")) onOpenRecord(record);
+                }}
                 onKeyDown={(event) => openWithKeyboard(event, record)}
                 className="cursor-pointer outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >

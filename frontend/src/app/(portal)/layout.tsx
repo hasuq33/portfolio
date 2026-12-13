@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ThemeProvider } from "@/components/theme_provider";
 import NextTopLoader from "nextjs-toploader";
 import "./global.css"
-import { UserProvider } from "@/context/UserContext";
+import { AccountBoundary, UserProvider } from "@/context/UserContext";
 import { ViewSearchProvider } from "@/context/ViewSearchContext";
 import { Poppins } from "next/font/google";
 
@@ -35,7 +35,7 @@ export default async function PortalLayout({children,}: {children: React.ReactNo
             <UserProvider>
               <ViewSearchProvider>
                 <main className="h-screen overflow-hidden bg-gradient-to-br from-background via-muted/40 to-background">
-                {children}
+                <AccountBoundary>{children}</AccountBoundary>
                 
                 </main>
               </ViewSearchProvider>

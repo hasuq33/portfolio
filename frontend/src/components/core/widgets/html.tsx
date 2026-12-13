@@ -103,7 +103,8 @@ export function HtmlWidget({
     !locked && !uploading && !dialog && !isComposing,
     owner,
   );
-  const matches = filterCommands(view?.slash?.query ?? "");
+  const matches = filterCommands(view?.slash?.query ?? "").filter(command =>
+    !field.disableEditorMedia || !["image","icon"].includes(command.kind));
   useEffect(() => {
     setActive(0);
   }, [view?.slash?.query]);
@@ -265,7 +266,7 @@ export function HtmlWidget({
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="cursor-pointer gap-1.5"
+              className={field.disableEditorMedia ? "hidden" : "cursor-pointer gap-1.5"}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 engine.current?.rememberSelection();
@@ -332,14 +333,14 @@ export function HtmlWidget({
             const html = event.clipboardData.getData("text/html");
             run((editor) =>
               html
-                ? editor.insertHtml(sanitizeEditorHtml(html))
+                ? editor.insertHtml(sanitizeEditorHtml(field.disableEditorMedia ? html.replace(/<img\b[^>]*>/gi, "") : html))
                 : editor.insertText(event.clipboardData.getData("text/plain")),
             );
           }}
           onDrop={(event) => {
             event.preventDefault();
             if (editable)
-              setLocalError("Use the Image button to upload an image.");
+              setLocalError(field.disableEditorMedia ? "Attach images from the discussion panel." : "Use the Image button to upload an image.");
           }}
           onClick={(event) => {
             if (

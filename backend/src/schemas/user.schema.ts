@@ -3,6 +3,16 @@ import mongoose, { Types } from 'mongoose';
 
 @Schema({ timestamps: true, collection: 'users' })
 export class User {
+  @Prop({ type: String, enum: ['internal', 'portal'], default: 'internal' })
+  accountType?: 'internal' | 'portal';
+
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Employee',
+    select: false,
+  })
+  provisionedEmployeeId?: Types.ObjectId;
+
   @Prop({ required: true, select: false })
   password?: string;
 

@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -16,13 +17,19 @@ export class JwtAuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: unknown }>();
-    const accessToken = request.cookies?.[ACCESS_TOKEN_COOKIE] as
-      | string
-      | undefined;
+    const accessToken = (
+      request.cookies as Record<string, string> | undefined
+    )?.[ACCESS_TOKEN_COOKIE];
     if (!accessToken)
       throw new UnauthorizedException('Authentication is required.');
 
-    request.user = await this.authService.authenticateAccessToken(accessToken);
+    const user = await this.authService.authenticateAccessToken(accessToken);
+    if (
+      user.accountType === 'portal' &&
+      !Reflect.getMetadata('portalRoute', context.getHandler())
+    )
+      throw new ForbiddenException('An internal account is required.');
+    request.user = user;
     return true;
   }
 }

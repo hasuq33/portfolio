@@ -1,46 +1,49 @@
-import { Poppins } from "next/font/google";
+import type { Metadata } from "next";
+import { Geist } from "next/font/google";
 import "./globals.css";
+import "./balark.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/theme_provider";
-import NextTopLoader from 'nextjs-toploader';
-import { cookies } from "next/headers";
+import { configuredWebsiteOrigin } from "@/lib/website-origin";
 
-const poppins = Poppins({
-  weight: ['400', '700'], 
-  subsets: ['latin'], 
-  variable: '--font-poppins', 
-  display: 'swap',
-})
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-balark",
+  display: "swap",
+});
 
-export default async function WebsiteLayout({
+export function generateMetadata(): Metadata {
+  const origin = configuredWebsiteOrigin();
+  return {
+    ...(origin && { metadataBase: new URL(origin) }),
+    icons: { icon: "/brand/balark.svg" },
+  };
+}
+
+export default function WebsiteLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-
-  const cookieStore = await cookies();
-
-  const hasSession = Boolean(
-    cookieStore.get("access_token")?.value ||
-    cookieStore.get("refresh_token")?.value
-  );
-
   return (
-    <html lang="en" className={`dark ${poppins.variable}`} suppressHydrationWarning={true}>
-        <body >
-          <ThemeProvider
-              attribute="class"
-              defaultTheme="light"
-              enableSystem
-              disableTransitionOnChange
-            >
-            <Header hasSession={hasSession}/>
-            <NextTopLoader showSpinner={false} />
-                  <main className="">{children}</main>
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
+      <body>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <div className="balark-site">
+            <Header />
+            <main id="main-content" tabIndex={-1}>
+              {children}
+            </main>
             <Footer />
-            </ThemeProvider>
-        </body>
+          </div>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

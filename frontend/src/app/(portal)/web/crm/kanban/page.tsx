@@ -1,7 +1,5 @@
+import { redirect } from "next/navigation";
 
-
-const page = () =>{
-  return (<>Kanban</>)
+export default function CrmKanbanPage() {
+  redirect("/web/crm/opportunities?view=kanban");
 }
-
-export default page;
