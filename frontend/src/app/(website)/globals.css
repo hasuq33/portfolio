@@ -5,13 +5,6 @@
   --color-black:#171717;
 }
 
-html,main ,  #root {
-    min-height: 100vh;
-    font-family: var(--font-poppins);
-
-    @apply dark:bg-gray-900 ;
-  }
-
 .header-light {
     @apply flex justify-between items-center px-10 py-4 md:px-20  ;
 }

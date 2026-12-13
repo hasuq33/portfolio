@@ -1,59 +1,259 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ThemeToggler } from "@/components/ThemeToggler";
-import { MobileHeadar } from "@/components/HeadrMobile";
 
-const Header = ({hasSession}: {hasSession:Boolean}) => {
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChevronDown,
+  Menu,
+  Moon,
+  Sun,
+  X,
+} from "lucide-react";
+import { useTheme } from "next-themes";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { BalarkBrand } from "@/components/website/BalarkBrand";
+import {
+  companyLinks,
+  websiteProductMenu,
+  websiteRoutes,
+} from "@/config/website-navigation";
 
+function ProductsMenu() {
+  const [industry, setIndustry] = useState(0);
+  const id = useId();
 
-  
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 10);
+  function handleTabKey(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const count = websiteProductMenu.length;
+    let next = index;
+    switch (event.key) {
+      case "ArrowUp":
+        next = (index - 1 + count) % count;
+        break;
+      case "ArrowDown":
+        next = (index + 1) % count;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = count - 1;
+        break;
+      default:
+        return;
     }
-    window.addEventListener("scroll", handleScroll);
-    setScrolled(window.scrollY > 10);
-    return () => {
-      window.removeEventListener("scroll", handleScroll)
-    }
-  }, [])
-
+    event.preventDefault();
+    setIndustry(next);
+    document.getElementById(id + "-tab-" + next)?.focus();
+  }
 
   return (
-    <header className={`w-[100%] z-50 fixed transition-all duration-[1s] ${scrolled ? "fixed top-0 left-0 right-0 shadow-lg bg-white/60 dark:bg-gray-900/80 backdrop-blur-lg border-b border-gray-200 dark:border-gray-700" : "bg-transparent"
-      }`} >
-      <nav className="header-light ">
-        <div>
-          <Link className="lg:text-3xl text-2xl font-bold tracking-wide transition-transform duration-300 hover:scale-110 font-sans" href="/">{`<HARSHIV/>`}</Link>
+    <details
+      name="balark-header-menu"
+      className="bt-disclosure bt-products-menu"
+    >
+      <summary className="bt-nav-control">
+        Products <ChevronDown size={15} aria-hidden="true" />
+      </summary>
+      <div className="bt-megamenu">
+        <div
+          className="bt-megamenu__tabs"
+          role="tablist"
+          aria-label="Product industries"
+          aria-orientation="vertical"
+        >
+          {websiteProductMenu.map(({ id: key, label }, index) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={id + "-tab-" + index}
+              aria-selected={industry === index}
+              aria-controls={id + "-panel-" + index}
+              tabIndex={industry === index ? 0 : -1}
+              onClick={() => setIndustry(index)}
+              onKeyDown={(event) => handleTabKey(event, index)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-row gap-x-10 items-center">
-          <ul className=" flex-row list-none gap-x-[2rem] hidden lg:flex">
-            <li className="relative group">
-              <Link href="/contactus" className="theme_link_style">Contact</Link>
-              <span className="header_absolute_span" />
-            </li>
-            <li className="relative group">
-              <Link href="/blogs" className="theme_link_style">Blogs</Link>
-              <span className="header_absolute_span" />
-            </li>
-            <li className="relative group">
-              <Link href="/projects" className="theme_link_style">Fun with 3D</Link>
-              <span className="header_absolute_span" />
-            </li>
-          </ul>
-          {
-            !hasSession ?
-          <Link className="header-light-login hidden lg:flex" href={'/web/ogin'}>
-          Login</Link>:<a className="header-light-login hidden lg:flex" href="/web">Dashboard</a>
-          }
-          <MobileHeadar />
-          <ThemeToggler propsClass={`hidden lg:flex`} />
-        </div>
-      </nav>
-    </header>
-  )
+        {websiteProductMenu.map(({ id: key, products }, index) => (
+          <div
+            key={key}
+            className="bt-megamenu__products"
+            role="tabpanel"
+            id={id + "-panel-" + index}
+            aria-labelledby={id + "-tab-" + index}
+            hidden={industry !== index}
+          >
+            {products.map((product) => (
+              <a key={product.id} href={"/#" + product.id}>
+                <strong>{product.name}</strong>
+                <span>{product.status}</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 
-export default Header;
+export default function Header() {
+  const { setTheme } = useTheme();
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileButton = useRef<HTMLButtonElement>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navId = useId();
+
+  function closeMenus() {
+    headerRef.current
+      ?.querySelectorAll<HTMLDetailsElement>("details[open]")
+      .forEach((menu) => {
+        menu.open = false;
+      });
+    setMobileOpen(false);
+  }
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !headerRef.current?.contains(event.target)
+      )
+        closeMenus();
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  return (
+    <header
+      ref={headerRef}
+      className="bt-header"
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest("a"))
+          closeMenus();
+      }}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          closeMenus();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        const openMenu =
+          event.currentTarget.querySelector<HTMLDetailsElement>(
+            "details[open]",
+          );
+        if (openMenu) {
+          openMenu.open = false;
+          openMenu.querySelector("summary")?.focus();
+        } else if (mobileOpen) {
+          setMobileOpen(false);
+          mobileButton.current?.focus();
+        }
+      }}
+    >
+      <a className="bt-skip" href="#main-content">
+        Skip to content <ArrowDownRight size={16} aria-hidden="true" />
+      </a>
+      <div className="bt-wrap bt-header__row">
+        <BalarkBrand />
+        <nav
+          id={navId}
+          aria-label="Main navigation"
+          className="bt-navigation"
+          data-mobile-open={mobileOpen}
+        >
+          <ProductsMenu />
+          <a className="bt-nav-control" href={websiteRoutes.novaApps}>
+            Nova Apps
+          </a>
+          <details
+            name="balark-header-menu"
+            className="bt-disclosure bt-company-menu"
+          >
+            <summary className="bt-nav-control">
+              Company <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <ul className="bt-popover">
+              {companyLinks.map((link) => (
+                <li key={link.label}>
+                  <a href={link.href}>
+                    {link.label}
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <a
+            className="bt-nav-control bt-mobile-contact"
+            href={websiteRoutes.contact}
+          >
+            Contact Us <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </nav>
+        <div className="bt-header__actions">
+          <a className="bt-header-contact" href={websiteRoutes.contact}>
+            Contact Us <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+          <details
+            name="balark-header-menu"
+            className="bt-disclosure bt-theme-menu"
+          >
+            <summary className="bt-icon-control" aria-label="Choose theme">
+              <Sun className="bt-sun" size={19} aria-hidden="true" />
+              <Moon className="bt-moon" size={19} aria-hidden="true" />
+            </summary>
+            <ul className="bt-popover" aria-label="Theme options">
+              {(["light", "dark", "system"] as const).map((theme) => (
+                <li key={theme}>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      setTheme(theme);
+                      const menu = event.currentTarget.closest("details");
+                      if (menu) {
+                        menu.open = false;
+                        menu.querySelector("summary")?.focus();
+                      }
+                    }}
+                  >
+                    {theme === "system"
+                      ? "System default"
+                      : theme === "light"
+                        ? "Light"
+                        : "Dark"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <button
+            ref={mobileButton}
+            type="button"
+            className="bt-icon-control bt-mobile-menu"
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
+            aria-controls={navId}
+            onClick={() => (mobileOpen ? closeMenus() : setMobileOpen(true))}
+          >
+            {mobileOpen ? (
+              <X size={21} aria-hidden="true" />
+            ) : (
+              <Menu size={21} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

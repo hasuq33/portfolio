@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { User } from '../schemas/user.schema';
 
@@ -18,6 +19,24 @@ export class UsersService {
     const user = await this.userModel.findById(id).exec();
     if (!user)
       throw new NotFoundException(`User record with ID '${id}' was not found.`);
+    return user;
+  }
+
+  // The employment flow needs saved profile data, never the editable User payload.
+  async forEmployment(userId: Types.ObjectId, companies: Types.ObjectId[]) {
+    const user = await this.userModel
+      .findOne({
+        _id: userId,
+        $or: [
+          { allowedToAllCompanies: true },
+          { companyIds: { $in: companies } },
+        ],
+      })
+      .select(
+        'name login email phone jobTitle department joinedAt partnerId hasAvatar status accountType companyIds allowedToAllCompanies',
+      )
+      .lean();
+    if (!user) throw new NotFoundException('This User is unavailable.');
     return user;
   }
 
@@ -153,11 +172,38 @@ export class UsersService {
     return { previous, next };
   }
 
+  async createForEmployee(
+    name: string,
+    email: string,
+    companyId: Types.ObjectId,
+    partnerId: Types.ObjectId,
+    employeeId: Types.ObjectId,
+    accountType: 'portal' | 'internal',
+  ) {
+    const password = await bcrypt.hash(randomBytes(42).toString('hex'), 10);
+    const saved = await this.userModel.create({
+      name,
+      email,
+      login: email,
+      companyIds: [companyId],
+      partnerId,
+      password,
+      groupIds: [],
+      accountType,
+      allowedToAllCompanies: false,
+      status: 'active',
+      provisionedEmployeeId: employeeId,
+    });
+    return saved._id;
+  }
+
   async create(data: Record<string, any>) {
-    if (!data.password?.trim())
+    if (typeof data.password !== 'string' || !data.password.trim())
       throw new BadRequestException('Password is required for a new user.');
 
     const safeData = { ...data };
+    delete safeData.accountType;
+    delete safeData.provisionedEmployeeId;
     delete safeData.avatar_image;
     delete safeData.avatar_image_mime_type;
     delete safeData.hasAvatar;
@@ -174,7 +220,11 @@ export class UsersService {
   }
 
   async update(id: string, data: Record<string, any>) {
+    if (Object.keys(data).some((k) => k.startsWith('$') || k.includes('.')))
+      throw new BadRequestException('Use plain user fields.');
     const payload = { ...data };
+    delete payload.accountType;
+    delete payload.provisionedEmployeeId;
     delete payload._id;
     delete payload.createdAt;
     delete payload.updatedAt;

@@ -3,8 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/orm_service";
 import type { EffectiveAccess } from "@/types/access";
+import { usePathname, useRouter } from "next/navigation";
 
 export type CurrentUser = {
+  accountType?: "internal" | "portal";
+  timezone?: string;
   _id: string;
   name?: string;
   email: string;
@@ -58,4 +61,16 @@ export function useUser() {
   const ctx = useContext(UserContext);
   if (!ctx) throw new Error("useUser must be used inside UserProvider");
   return ctx;
+}
+
+export function AccountBoundary({children}:{children: React.ReactNode}) {
+  const {user,loading}=useUser();
+  const router=useRouter();
+  const path=usePathname();
+  const portal=user?.accountType==="portal";
+  useEffect(()=>{
+    if(portal&&path!=="/web/portal")router.replace("/web/portal");
+  },[portal,path,router]);
+  if(loading||(portal&&path!=="/web/portal"))return <div role="status" className="m-5 h-16 animate-pulse rounded-lg bg-muted" aria-label="Loading your workspace"/>;
+  return <>{children}</>;
 }

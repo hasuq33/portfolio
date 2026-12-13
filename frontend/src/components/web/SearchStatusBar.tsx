@@ -59,7 +59,7 @@ export const SearchStatusBar = () => {
   return (
     <header className="border-b bg-background/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-56 flex-1 sm:max-w-xl">
+        <div className="min-w-0 flex-1 basis-full sm:min-w-56 sm:max-w-xl sm:basis-auto">
           <ViewSearchInputBox
             value={state.query}
             placeholder={config.placeholder}
@@ -142,13 +142,15 @@ export const SearchStatusBar = () => {
                 <Button
                   key={option.value}
                   variant={state.view === option.value ? "secondary" : "ghost"}
-                  size="icon-sm"
+                  size={config.showViewLabels ? "sm" : "icon-sm"}
                   title={option.label}
                   aria-label={option.label}
                   aria-pressed={state.view === option.value}
+                  className={state.view === option.value ? "border border-border font-semibold text-foreground" : "border border-transparent"}
                   onClick={() => setView(option.value)}
                 >
                   <Icon />
+                  {config.showViewLabels && option.label}
                 </Button>
               );
             })}

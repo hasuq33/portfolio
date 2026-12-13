@@ -33,6 +33,7 @@ export class CommonController {
   @Post('access')
   @RequireModelParamAccess('model', 'read')
   async modelAccess(@Param('model') model: string, @Req() request: CrmRequest) {
+    if (['CrmStage', 'CrmSalesTeam', 'CrmLostReason'].includes(model)) return this.crm.configurationAccess(crmContext(request));
     return this.access.getModelAccess(request.user, this.access.modelKeyFor(model), crmContext(request).companyId);
   }
 

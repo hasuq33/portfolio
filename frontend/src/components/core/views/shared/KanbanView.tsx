@@ -16,6 +16,7 @@ export function KanbanView<TRecord>({
   emptyDescription = "Try changing your search or filters.",
 }: KanbanViewProps<TRecord>) {
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>, record: TRecord) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onOpenRecord(record);
@@ -38,7 +39,9 @@ export function KanbanView<TRecord>({
           key={getRecordId(record)}
           role="button"
           tabIndex={0}
-          onClick={() => onOpenRecord(record)}
+          onClick={(event) => {
+            if (!(event.target instanceof Element) || !event.target.closest("button,input,a,select,[role='menuitem']")) onOpenRecord(record);
+          }}
           onKeyDown={(event) => openWithKeyboard(event, record)}
           className="cursor-pointer rounded-xl outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >

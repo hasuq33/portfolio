@@ -9,6 +9,8 @@ import { UsersModule } from './users/users.module';
 import { validateEnvironment } from './config/environment.validation';
 import { AccessModule } from './access/access.module';
 import { AttachmentsModule } from './attachments/attachments.module';
+import { ProjectsModule } from './projects/projects.module';
+import { HrModule } from './hr/hr.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { AttachmentsModule } from './attachments/attachments.module';
     CommonModule,
     DatabaseModule,
     UsersModule,
+    ProjectsModule,
+    HrModule,
   ],
   providers: [
     {

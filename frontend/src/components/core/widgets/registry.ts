@@ -11,8 +11,13 @@ import { HtmlWidget } from "./html";
 import { ToggleWidget } from "./toggle";
 import { CoverImageWidget } from "./cover-image";
 import { ColorWidget } from "./color";
+import { SignalField } from "./work-signals";
+import { DurationWidget } from "./duration";
 
 export const WidgetRegistry = {
+    priority: SignalField,
+    urgency: SignalField,
+    duration: DurationWidget,
     text: TextWidget,
     number: TextWidget,
     email: TextWidget,

@@ -14,5 +14,6 @@ import { AccessModule } from '../access/access.module';
   ],
   controllers: [UsersController],
   providers: [UsersService],
+  exports: [UsersService],
 })
 export class UsersModule {}

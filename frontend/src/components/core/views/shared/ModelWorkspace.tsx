@@ -1,26 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useViewSearch } from "@/context/ViewSearchContext";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { apiFetch } from "@/lib/orm_service";
-import { filtersToDomain } from "@/components/web/search-status-bar.types";
+import { filtersToDomain, type ViewDomainCondition } from "@/components/web/search-status-bar.types";
 import { FormView, FormViewSkeleton } from "./FormView";
 import { ListView } from "./ListView";
+import { KanbanView } from "./KanbanView";
+import { ActivityWidget } from "@/components/communication/ActivityWidget";
 import { PaginationControls } from "./PaginationControls";
 import type { ListColumn, ModelRecord } from "./types";
 import type { ModelListField, ModelRecordAction, ModelViewConfig } from "./model-view-config";
-import { RecordActions } from "./RecordActions";
+import { RecordActions, type RecordActionResult } from "./RecordActions";
 import { useUser } from "@/context/UserContext";
+import { Chatter } from "@/components/communication/Chatter";
 import { getCrudAccess } from "@/types/access";
 import { slugify } from "@/lib/slug";
 import { isHexColor } from "@/lib/color";
 import { relationValueId } from "@/lib/relation-service";
 
 interface ModelWorkspaceProps {
+  alternateListView?: React.ReactNode;
+  renderCard?: (record: ModelRecord) => React.ReactNode;
   config: ModelViewConfig;
   recordId?: string;
   readonly?: boolean;
@@ -28,7 +33,14 @@ interface ModelWorkspaceProps {
   initialValues?: Record<string, unknown>;
   onCreated?: (record: ModelRecord) => void;
   onCancel?: () => void;
+  listDomain?: ViewDomainCondition[];
+  workspaceQuery?: string;
+  accessCompanyId?: string;
+  renderSummary?: (record: ModelRecord, dirty: boolean) => React.ReactNode;
+  renderCell?: (record: ModelRecord, field: ModelListField) => React.ReactNode | undefined;
+  extraActions?: (record: ModelRecord, dirty: boolean) => React.ReactNode;
 }
+const emptyDomain: ViewDomainCondition[] = [];
 
 interface SearchResponse {
   records: ModelRecord[];
@@ -118,13 +130,49 @@ const parseApiErrors = async (response: Response) => {
   return { fieldErrors, message: responseMessage };
 };
 
-export function ModelWorkspace({ config, recordId, readonly = false, embedded = false, initialValues, onCreated, onCancel }: ModelWorkspaceProps) {
+export function ModelWorkspace({ config, recordId, readonly = false, embedded = false, initialValues, onCreated, onCancel, alternateListView,
+  listDomain = emptyDomain, workspaceQuery, accessCompanyId, renderSummary, renderCell, renderCard, extraActions }: ModelWorkspaceProps) {
+  const apiBase = config.apiBase ?? `/api/${config.model}`;
   const router = useRouter();
-  const { user: currentUser, loading: accessLoading } = useUser();
-  const permissions = getCrudAccess(currentUser?.access, config.accessKey);
+  const workspaceHref = useCallback((path: string, destination?: ModelRecord) => {
+    const params = new URLSearchParams(workspaceQuery);
+    if (destination) {
+      for (const [key, field] of Object.entries(config.routeContextFields ?? {})) {
+        const id = relationValueId(destination[field]);
+        if (id) params.set(key, id);
+        else params.delete(key);
+      }
+    }
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
+  }, [workspaceQuery, config.routeContextFields]);
+  const { user: currentUser, loading: userLoading } = useUser();
+  const currentUserId = currentUser?._id ?? null;
+  const currentCompany = currentUser?.access?.currentCompanyId ??
+    (currentUser?.companyIds.length === 1 ? currentUser.companyIds[0] : null);
+  const userPermissions = getCrudAccess(currentUser?.access, config.accessKey);
+  const [serverPermissions, setServerPermissions] = useState<typeof userPermissions>();
+  const [serverAccessError, setServerAccessError] = useState(false);
+  const permissions = config.serverAccess ? serverPermissions ?? { ...userPermissions, create: false, write: false, delete: false } : userPermissions;
+  const accessLoading = userLoading || Boolean(config.serverAccess && userPermissions.read && !serverPermissions && !serverAccessError);
   const canRead = permissions.read;
   const canCreate = permissions.create;
   const { state: searchState, configure, reset } = useViewSearch();
+  const showingAlternate = Boolean(alternateListView && (searchState.view ?? config.search.defaultView) === 'kanban');
+  useEffect(() => {
+    if (!config.serverAccess || userLoading || !userPermissions.read) return;
+    let ignore = false;
+    setServerPermissions(undefined);
+    setServerAccessError(false);
+    void apiFetch({ url: `${apiBase}/access`, method: 'POST', suppressGlobalError: true,
+      headers: accessCompanyId ? { "X-Company-Id": accessCompanyId } : undefined })
+      .then(async response => {
+        if (!response?.ok) throw new Error('Access could not be loaded');
+        const access = await response.json();
+        if (!ignore) setServerPermissions(access);
+      }).catch(() => { if (!ignore) setServerAccessError(true); });
+    return () => { ignore = true; };
+  }, [apiBase, config.serverAccess, userLoading, userPermissions.read, currentUser?._id, accessCompanyId]);
   const debouncedQuery = useDebouncedValue(searchState.query, 300);
   const [records, setRecords] = useState<ModelRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -198,13 +246,15 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
       id: field.name,
       label: field.label,
       className: field.className,
-      render: (record) => renderListValue(record, field),
+      render: (record) => field.kind === "activity"
+        ? <ActivityWidget recordId={record._id} name={String(record[config.labelField] ?? config.singularTitle)} />
+        : renderCell?.(record, field) ?? renderListValue(record, field),
     })),
-    [config.list.fields],
+    [config.list.fields, config.labelField, config.singularTitle, renderCell],
   );
 
   const apiFields = useMemo(
-    () => ["_id", ...new Set(config.list.fields.map((field) => field.name)), "createdAt", "updatedAt"],
+    () => ["_id", ...new Set(config.list.fields.filter(field => field.kind !== "activity").map(field => field.name)), "createdAt", "updatedAt"],
     [config.list.fields],
   );
 
@@ -216,10 +266,10 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
 
   useEffect(() => {
     setOffset(0);
-  }, [debouncedQuery, searchState.filters, searchState.searchField]);
+  }, [debouncedQuery, searchState.filters, searchState.searchField, listDomain]);
 
   useEffect(() => {
-    if (recordId || accessLoading || !canRead) {
+    if (recordId || showingAlternate || accessLoading || !canRead) {
       if (!accessLoading && !canRead) setLoading(false);
       return;
     }
@@ -232,17 +282,18 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
         ? [searchState.searchField]
         : config.search.searchableFields?.map((field) => field.name) ?? [];
       const response = await apiFetch({
-        url: `/api/${config.model}/search`,
+        url: `${apiBase}/search`,
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(accessCompanyId && { "X-Company-Id": accessCompanyId }) },
         payload: JSON.stringify({
           fields: apiFields,
           order,
           limit,
           offset,
-          domain: [...(config.baseDomain ?? []), ...filtersToDomain(searchState.filters)],
+          domain: [...(config.baseDomain ?? []), ...listDomain, ...filtersToDomain(searchState.filters)],
           search: { query: debouncedQuery, fields: searchFields },
           withCount: true,
+          ...(config.apiBase && searchState.groupBy ? { groupBy: searchState.groupBy } : {}),
         }),
         suppressGlobalError: true,
       });
@@ -263,7 +314,28 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
 
     void loadRecords();
     return () => { ignore = true; };
-  }, [accessLoading, apiFields, canRead, config.baseDomain, config.model, config.search.searchableFields, config.title, order, debouncedQuery, limit, offset, recordId, reloadKey, searchState.filters, searchState.searchField]);
+  }, [accessLoading, accessCompanyId, apiFields, apiBase, canRead, config.apiBase, config.baseDomain, config.search.searchableFields, config.title, listDomain, order, debouncedQuery, limit, offset, recordId, reloadKey, searchState.filters, searchState.searchField, searchState.groupBy, showingAlternate]);
+
+  const applyLoadedRecord = useRef<(record: ModelRecord) => boolean>(() => false);
+  useEffect(() => {
+    // Keep navigation context current without reloading or resetting the form
+    // when only the workspace URL has changed.
+    applyLoadedRecord.current = (record) => {
+      const destination = config.recordRoutes?.routes[String(record[config.recordRoutes.field])];
+      if (destination && destination !== config.route) {
+        router.replace(workspaceHref(`${destination}/${record._id}`, record));
+        return false;
+      }
+      const normalized = normalizeRecord(config, record);
+      setSlugTouched(true);
+      setFormData(normalized);
+      setOriginalFormData(normalized);
+      return true;
+    };
+  }, [config, router, workspaceHref]);
+  const companyDefaultField = config.contextDefaults?.companyField;
+  const userDefaultField = config.contextDefaults?.userField;
+  const formLabelField = config.labelField;
 
   useEffect(() => {
     if (accessLoading) return;
@@ -284,11 +356,11 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
     if (recordId === "new") {
       setSlugTouched(false);
       const draft = { _id: "new", ...config.form.defaults } as ModelRecord;
-      if (config.contextDefaults?.companyField) draft[config.contextDefaults.companyField] = currentUser?.access?.currentCompanyId ?? (currentUser?.companyIds.length === 1 ? currentUser.companyIds[0] : null);
-      if (config.contextDefaults?.userField) draft[config.contextDefaults.userField] = currentUser?._id ?? null;
+      if (companyDefaultField) draft[companyDefaultField] = currentCompany;
+      if (userDefaultField) draft[userDefaultField] = currentUserId;
       Object.assign(draft, initialValues);
       setFormData(draft);
-      setOriginalFormData(initialValues ? { ...draft, [config.labelField]: "" } : draft);
+      setOriginalFormData(initialValues ? { ...draft, [formLabelField]: "" } : draft);
       setFieldErrors({});
       setFormError(undefined);
       setFormLoading(false);
@@ -301,7 +373,7 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
       setFieldErrors({});
       setFormError(undefined);
       const response = await apiFetch({
-        url: `/api/${config.model}/read`,
+        url: `${apiBase}/read`,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         payload: JSON.stringify({ id: recordId }),
@@ -309,12 +381,7 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
       });
       if (!ignore && response?.ok) {
         const record = await response.json() as ModelRecord;
-        const destination = config.recordRoutes?.routes[String(record[config.recordRoutes.field])];
-        if (destination && destination !== config.route) { router.replace(`${destination}/${record._id}`); return; }
-        const normalized = normalizeRecord(config, record);
-        setSlugTouched(true);
-        setFormData(normalized);
-        setOriginalFormData(normalized);
+        if (!applyLoadedRecord.current(record)) return;
       } else if (!ignore) {
         setFormData(null);
       }
@@ -323,7 +390,8 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
 
     void loadRecord();
     return () => { ignore = true; };
-  }, [accessLoading, canCreate, canRead, config.form.defaults, config.model, recordId, initialValues]);
+  }, [accessLoading, canCreate, canRead, companyDefaultField, config.form.defaults, apiBase,
+    currentCompany, currentUserId, formLabelField, initialValues, recordId, userDefaultField]);
 
   const dirty = useMemo(
     () => Boolean(formData && originalFormData && (
@@ -407,10 +475,15 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
         ? Object.fromEntries(config.writableFields.map(field => [field, rawPayload[field]])) : rawPayload;
       const isCreate = formData._id === "new";
       if (!isCreate) for (const field of config.createOnlyFields ?? []) delete payload[field];
+      if (!isCreate && config.versionField && originalFormData) {
+        for (const field of Object.keys(payload))
+          if (JSON.stringify(payload[field]) === JSON.stringify(originalFormData[field])) delete payload[field];
+        payload[config.versionField] = originalFormData[config.versionField];
+      }
       if (config.slug && isCreate) payload.autoSlug = !slugTouched;
       for (const image of config.images ?? []) { delete payload[image.field]; delete payload[image.presentField]; }
       const response = await apiFetch({
-        url: isCreate ? `/api/${config.model}` : `/api/${config.model}/${formData._id}`,
+        url: isCreate ? apiBase : `${apiBase}/${formData._id}`,
         method: isCreate ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
         payload: JSON.stringify(payload),
@@ -451,7 +524,7 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
       if (Object.keys(failedImages).length) {
         setFormError("The record was saved, but an image change failed. Your image selection is preserved; save again to retry.");
       } else if (onCreated) onCreated(saved);
-      else if (recordId === "new") router.replace(`${config.route}/${saved._id}`);
+      else if (recordId === "new") router.replace(workspaceHref(`${config.route}/${saved._id}`));
     } finally {
       setSaving(false);
     }
@@ -464,10 +537,10 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
     setFormError(undefined);
     try {
       const response = await apiFetch({
-        url: `/api/${config.model}/${recordId}`,
+        url: `${apiBase}/${recordId}`,
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        payload: JSON.stringify({ [archiveField]: false }),
+        payload: JSON.stringify({ [archiveField]: false, ...(config.versionField && { [config.versionField]: formData[config.versionField] }) }),
         suppressGlobalError: true,
       });
       if (!response) {
@@ -488,22 +561,30 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
     }
   };
 
-  const runAction = async (action: ModelRecordAction, reason: string): Promise<boolean> => {
-    if (!formData || recordId === "new" || dirty || saving || actionPending.current || readonly || !(action.permission === "delete" ? canDelete : canWrite)) return false;
+  const runAction = async (action: ModelRecordAction, values: Record<string, unknown>): Promise<RecordActionResult> => {
+    if (!formData || recordId === "new" || dirty || saving || actionPending.current || readonly || !(action.permission === "delete" ? canDelete : canWrite)) return { ok: false };
     actionPending.current = true;
     setSaving(true);
     setFormError(undefined);
     try {
       const response = await apiFetch({ url: action.endpoint.replace("{id}", formData._id), method: action.method ?? "POST",
-        headers: { "Content-Type": "application/json" }, payload: JSON.stringify({ ...action.payload, ...(action.reasonField ? { [action.reasonField.name]: reason } : {}) }), suppressGlobalError: true });
-      if (!response?.ok) { setFormError(response ? (await parseApiErrors(response)).message ?? "The action failed." : "The server is unavailable."); return true; }
-      if (action.method === "DELETE") { router.push(config.route); return true; }
+        headers: { "Content-Type": "application/json" }, payload: JSON.stringify({
+          ...action.payload, ...values,
+          ...(config.versionField && { [config.versionField]: formData[config.versionField] }),
+        }), suppressGlobalError: true });
+      if (!response?.ok) {
+        const error = response ? await parseApiErrors(response) : null;
+        return { ok: false, message: error?.message ?? "The server is unavailable.", fieldErrors: error?.fieldErrors };
+      }
+      if (action.method === "DELETE") { router.push(workspaceHref(config.route)); return { ok: true }; }
       const saved = await response.json() as ModelRecord;
       const normalized = normalizeRecord(config, saved);
       setFormData(normalized); setOriginalFormData(normalized); setFieldErrors({});
       const destination = config.recordRoutes?.routes[String(saved[config.recordRoutes.field])];
-      if (destination && destination !== config.route) router.replace(`${destination}/${saved._id}`);
-      return true;
+      if (destination && destination !== config.route) router.replace(workspaceHref(`${destination}/${saved._id}`, saved));
+      return { ok: true };
+    } catch {
+      return { ok: false, message: "The action could not be completed. Reload and try again." };
     } finally { actionPending.current = false; setSaving(false); }
   };
 
@@ -526,9 +607,13 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
       : undefined;
     const archiveField = config.archiveField;
     const active = archiveField ? Boolean(formData?.[archiveField]) : true;
+    const history = config.historyField ? formData?.[config.historyField] : null;
+    const discussion = config.form.chatter && !embedded && !formLoading && recordId !== "new" && formData;
 
     return (
-      <main className="mx-auto w-full max-w-7xl p-3 sm:p-5 lg:p-6">
+      <main className={discussion
+        ? "grid min-w-0 items-start gap-4 p-2 sm:p-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] [&>form]:min-w-0"
+        : "mx-auto w-full max-w-7xl p-3 sm:p-5 lg:p-6"}>
         {formLoading ? <FormViewSkeleton /> : formData ? (
           <FormView
             key={`${config.model}:${recordId}`}
@@ -542,12 +627,38 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
             saving={saving}
             errors={fieldErrors}
             formError={formError}
+            summary={renderSummary?.(formData, dirty) ?? (config.summaryFields && recordId !== "new" && (
+              <dl className="flex flex-wrap gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-2.5 text-sm">
+                {config.summaryFields.map((item) => {
+                  const value = formData[item.name];
+                  const display = value === null || value === undefined || value === "" ? "—" :
+                    `${typeof value === "number" ? value.toLocaleString() : String(value)}${item.suffix ?? ""}${item.suffixField && formData[item.suffixField] ? ` ${String(formData[item.suffixField])}` : ""}`;
+                  return <div key={item.name} className="min-w-0"><dt className="text-xs text-muted-foreground">{item.label}</dt>
+                    <dd className={item.highlight ? "mt-0.5 inline-flex rounded-md bg-primary/10 px-2 py-0.5 font-semibold text-foreground" : "font-medium tabular-nums"}>{display}</dd></div>;
+                })}
+              </dl>
+            ))}
+            history={Array.isArray(history) && history.length > 0 && (
+              <details className="rounded-lg border bg-card px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-medium">Recent changes</summary>
+                <ol className="mt-2 divide-y">
+                  {history.slice(-15).reverse().map((entry, index) => <li key={`${entry.at}:${index}`} className="py-2">
+                    <p className="font-medium capitalize">{String(entry.event)}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(String(entry.at)).toLocaleString()}</p>
+                    {(entry.reason || entry.notes) && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
+                      {[entry.reason, entry.notes].filter(Boolean).join(" — ")}
+                    </p>}
+                  </li>)}
+                </ol>
+              </details>
+            )}
             allowDensityToggle
             onChange={(fieldName, value) => {
               if (fieldName === config.slug?.field) setSlugTouched(true);
               setFormData((current) => {
                 if (!current) return current;
                 const next = { ...current, [fieldName]: value };
+                for (const resetField of configuredFields.find((field) => field.name === fieldName)?.clearOnChange ?? []) next[resetField] = null;
                 if (current._id === "new" && config.slug && !slugTouched && fieldName === config.slug.source) next[config.slug.field] = slugify(String(value ?? ""));
                 return next;
               });
@@ -566,15 +677,16 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
               setFieldErrors({});
               setFormError(undefined);
             }}
-            onClose={() => onCancel ? onCancel() : router.push(config.route)}
+            onClose={() => onCancel ? onCancel() : router.push(workspaceHref(config.route))}
             breadcrumbs={embedded ? [] : [
               ...(config.breadcrumbs ?? [{ label: "Settings", href: "/web/settings" }]),
-              { label: config.title, href: config.route },
+              { label: config.title, href: workspaceHref(config.route) },
               { label: recordId === "new" ? `New ${config.singularTitle}` : label },
             ]}
-            actions={<>{recordId !== "new" && !readonly && <RecordActions actions={(config.actions ?? []).filter(action =>
+            actions={<>{recordId !== "new" && extraActions?.(formData, dirty)}
+              {recordId !== "new" && !readonly && <RecordActions actions={(config.actions ?? []).filter(action =>
               (action.permission === "delete" ? canDelete : canWrite) && Object.entries(action.when ?? {}).every(([field, expected]) => (Array.isArray(expected) ? expected : [expected]).includes(String(formData[field]))))}
-              disabled={saving} dirty={dirty} onRun={runAction} />}{archiveField && recordId !== "new" && ((active && canDelete) || (!active && canWrite)) ? (
+              disabled={saving} dirty={dirty} record={formData} onRun={runAction} />}{archiveField && recordId !== "new" && ((active && canDelete) || (!active && canWrite)) ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -599,12 +711,18 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
         ) : (
           <div className="rounded-xl border border-dashed bg-card px-6 py-16 text-center">
             <p className="font-medium">{config.singularTitle} could not be loaded</p>
-            <Button variant="outline" className="mt-4 cursor-pointer" onClick={() => router.push(config.route)}>Back to {config.title.toLowerCase()}</Button>
+            <Button variant="outline" className="mt-4 cursor-pointer" onClick={() => router.push(workspaceHref(config.route))}>Back to {config.title.toLowerCase()}</Button>
           </div>
         )}
+        {discussion && <Chatter key={"thread:" + config.model + ":" + discussion._id}
+          model={config.model} recordId={discussion._id}
+          readonly={formReadonly || discussion.active === false}
+          recordVersion={config.versionField ? String(discussion[config.versionField]) : undefined}/>}
       </main>
     );
   }
+
+  if (showingAlternate && !accessLoading) return <>{alternateListView}</>;
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-5 p-3 sm:p-6">
@@ -618,7 +736,7 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
           <select aria-label="Sort records" className="h-9 rounded-md border bg-background px-2" value={order} onChange={event => { setOrder(event.target.value); setOffset(0); }}>{config.list.sortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         </label>}
         {canCreate && (
-          <Button className="cursor-pointer" onClick={() => router.push(`${config.route}/new`)}>
+          <Button className="cursor-pointer" onClick={() => router.push(workspaceHref(`${config.route}/new`))}>
             <Plus /> New {config.singularTitle}
           </Button>
         )}
@@ -634,12 +752,25 @@ export function ModelWorkspace({ config, recordId, readonly = false, embedded = 
           <p className="text-sm text-muted-foreground">{listError}</p>
           <Button variant="outline" className="mt-4 cursor-pointer" onClick={() => setReloadKey(key => key + 1)}>Try again</Button>
         </div>
+      ) : renderCard && searchState.view === "kanban" ? (
+        <KanbanView records={records} getRecordId={record => record._id} renderCard={renderCard}
+          onOpenRecord={record => router.push(workspaceHref(`${config.route}/${record._id}`))}
+          emptyTitle={`No ${config.title.toLowerCase()} found`} />
+      ) : config.apiBase && searchState.groupBy && records.length ? (
+        [...new Set(records.map(record => String(record[searchState.groupBy!])))].map((group) => (
+          <details open key={group} className="rounded-lg border p-2">
+            <summary className="cursor-pointer px-2 py-1 font-medium capitalize">{group}</summary>
+            <ListView records={records.filter(record => String(record[searchState.groupBy!]) === group)}
+              getRecordId={record => record._id} columns={listColumns}
+              onOpenRecord={record => router.push(workspaceHref(`${config.route}/${record._id}`))} />
+          </details>
+        ))
       ) : (
         <ListView
           records={records}
           columns={listColumns}
           getRecordId={(record) => record._id}
-          onOpenRecord={(record) => router.push(`${config.route}/${record._id}`)}
+          onOpenRecord={(record) => router.push(workspaceHref(`${config.route}/${record._id}`))}
           emptyTitle={`No ${config.title.toLowerCase()} found`}
           emptyDescription={`Create your first ${config.singularTitle.toLowerCase()} or change the current search.`}
         />

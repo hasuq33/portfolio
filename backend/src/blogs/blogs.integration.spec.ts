@@ -5,6 +5,7 @@ import mongoose, { Connection, Types } from 'mongoose';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
 import { CommonController } from '../common/common.controller';
+import { CrmService } from '../crm/crm.service';
 import { CommonService } from '../common/common.service';
 import { BlogsController, PublicBlogsController } from './blogs.controller';
 import { BlogsService } from './blogs.service';
@@ -35,6 +36,8 @@ integration('Blog HTTP + MongoDB integration', () => {
     const module = await Test.createTestingModule({
       controllers: [CommonController, BlogsController, PublicBlogsController],
       providers: [CommonService, ModelAccessGuard,
+        // CommonController also injects the CRM delegate; blog routes must never call it.
+        { provide: CrmService, useValue: {} },
         { provide: getConnectionToken(), useValue: connection },
         { provide: BlogsService, useValue: new BlogsService(blogs, categories) },
         { provide: AccessService, useValue: new AccessService(groups) },

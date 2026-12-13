@@ -7,6 +7,56 @@
   --color-muted-foreground: hsl(0 0% 45.1%);
 }
 
+/* Shared ERP theme tokens, including dialogs portalled outside module roots. */
+@theme inline {
+  --color-background: var(--crm-background, revert-layer);
+  --color-card: var(--crm-card, revert-layer);
+  --color-card-foreground: var(--crm-foreground, revert-layer);
+  --color-popover: var(--crm-card, revert-layer);
+  --color-popover-foreground: var(--crm-foreground, revert-layer);
+  --color-border: var(--crm-border, revert-layer);
+  --color-input: var(--crm-border, revert-layer);
+  --color-primary: var(--crm-primary, revert-layer);
+  --color-primary-foreground: var(--crm-primary-text, revert-layer);
+  --color-secondary: var(--crm-selection, revert-layer);
+  --color-secondary-foreground: var(--crm-foreground, revert-layer);
+  --color-accent: var(--crm-selection, revert-layer);
+  --color-accent-foreground: var(--crm-foreground, revert-layer);
+  --color-destructive: var(--crm-destructive, revert-layer);
+  --color-ring: var(--crm-ring, revert-layer);
+}
+
+html:has([data-crm-workspace], [data-workspace]) {
+  --crm-background: #ffffff;
+  --crm-card: #ffffff;
+  --crm-foreground: #172033;
+  --crm-border: #dce3ed;
+  --crm-primary: #2457c7;
+  --crm-primary-text: #ffffff;
+  --crm-selection: #e9f0ff;
+  --crm-destructive: #b42318;
+  --crm-ring: #3867cf;
+}
+
+html.dark:has([data-crm-workspace], [data-workspace]) {
+  --crm-background: #111827;
+  --crm-card: #1a2334;
+  --crm-foreground: #eef2f8;
+  --crm-border: #36445a;
+  --crm-primary: #8eb3ff;
+  --crm-primary-text: #101d36;
+  --crm-selection: #2c3e60;
+  --crm-destructive: #fca5a5;
+  --crm-ring: #a4c2ff;
+}
+
+@layer base {
+  html:has([data-crm-workspace], [data-workspace]) { color: var(--crm-foreground); }
+  html:has([data-crm-workspace], [data-workspace]) :where(*, ::before, ::after) { border-color: var(--crm-border); }
+}
+
+[data-crm-workspace] main, [data-workspace] main { min-height: 0; }
+
 html,main ,  #root {
     min-height: 100vh;
 }

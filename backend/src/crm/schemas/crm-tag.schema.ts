@@ -11,6 +11,11 @@ export class CrmTag {
 export const CrmTagSchema = SchemaFactory.createForClass(CrmTag);
 CrmTagSchema.index({ companyId: 1, name: 1 }, { unique: true });
 // Separate index name permits upgrading the existing binary unique index safely.
-CrmTagSchema.index({ companyId: 1, name: 1 }, {
-  name: 'crm_tag_company_name_ci', unique: true, collation: { locale: 'en', strength: 2 },
-});
+CrmTagSchema.index(
+  { companyId: 1, name: 1 },
+  {
+    name: 'crm_tag_company_name_ci',
+    unique: true,
+    collation: { locale: 'en', strength: 2 },
+  },
+);

@@ -8,6 +8,10 @@ export interface ConfigOption {
 export interface ConfigRelation {
   apiBase?: string;
   companyField?: string;
+  /** Company header without adding an extra domain item (for scoped lookups). */
+  companyContextField?: string;
+  contextFields?: Record<string, string>;
+  searchable?: boolean;
   manageHref?: string;
   model: string;
   labelField: string;
@@ -38,6 +42,9 @@ export interface ConfigField {
     | 'image'
     | 'cover-image'
     | 'toggle'
+    | 'priority'
+    | 'urgency'
+    | 'duration'
     | 'switch'
     | 'select'
     | 'color'
@@ -54,6 +61,8 @@ export interface ConfigField {
   max?: number;
   step?: number;
   readonlyAfterCreate?: boolean;
+  readonlyUnless?: string;
+  clearOnChange?: string[];
   prefix?: string;
   emptyLabel?: string;
   trueLabel?: string;
@@ -66,6 +75,7 @@ export interface ConfigField {
   colSpan?: 1 | 2;
   helpText?: string;
   imageAccept?: string;
+  disableEditorMedia?: boolean;
   imageMaxSizeMb?: number;
   imageFallback?: string;
   imageColorClassName?: string;

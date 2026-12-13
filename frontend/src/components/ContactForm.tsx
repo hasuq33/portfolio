@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect , useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import gsap from "gsap";
 
@@ -13,15 +13,45 @@ type FormValues = {
 
 export const ContactForm = () => {
   const formRef = useRef<HTMLFormElement | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; message: string }>();
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm<FormValues>();
 
-  const onSubmit = (data: FormValues) => {
-    console.log("Lead Submitted:", data);
+  const onSubmit = async (data: FormValues) => {
+    setNotice(undefined);
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL ?? ""}/crm/inquiries`, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const body = await response.json().catch(() => null) as {
+        received?: boolean;
+        errors?: Array<{ field?: keyof FormValues; message?: string }>;
+      } | null;
+      if (!response.ok || !body?.received) {
+        for (const error of body?.errors ?? []) {
+          if (error.field && error.message && ["name", "email", "phone", "message"].includes(error.field))
+            setError(error.field, { message: error.message });
+        }
+        setNotice({ ok: false, message: response.status === 429
+          ? "Too many submissions. Please try again in a minute."
+          : response.status === 400 ? "Please check the information below and try again."
+            : "Your message could not be sent. Please try again shortly." });
+        return;
+      }
+      reset();
+      setNotice({ ok: true, message: "Thank you. Your enquiry has been received." });
+    } catch {
+      setNotice({ ok: false, message: "Your message could not be sent. Please try again shortly." });
+    }
   };
 
   useEffect(() => {
@@ -65,6 +95,9 @@ export const ContactForm = () => {
                 : false,
             })}
             type={field.type}
+            id={`enquiry-${field.id}`}
+            maxLength={field.id === "name" ? 160 : field.id === "email" ? 254 : 50}
+            aria-invalid={Boolean(errors[field.id as keyof FormValues])}
             placeholder=" "
             className="
               w-full px-4 py-4 bg-white/10 dark:bg-black/10 
@@ -75,6 +108,7 @@ export const ContactForm = () => {
             "
           />
           <label
+            htmlFor={`enquiry-${field.id}`}
             className="
               absolute left-1 scale-75 peer-placeholder-shown:scale-100 peer-focus:scale-75 -top-[0.8rem] px-2 origin-left peer-placeholder-shown:top-2 peer-focus:-top-[0.8rem] peer-focus:text-blue-500 text-body transition-all pointer-events-none 
               dark:bg-gray-800/20 bg-white
@@ -95,6 +129,9 @@ export const ContactForm = () => {
         <textarea
           {...register("message", { required: "Message is required" })}
           rows={5}
+          id="enquiry-message"
+          maxLength={5000}
+          aria-invalid={Boolean(errors.message)}
           placeholder=" "
           className="
             w-full px-4 py-4 bg-white/10 dark:bg-black/10 
@@ -106,6 +143,7 @@ export const ContactForm = () => {
           "
         ></textarea>
         <label
+          htmlFor="enquiry-message"
           className="
             absolute left-1 scale-75 peer-placeholder-shown:scale-100 peer-focus:scale-75 -top-[0.8rem] px-2 origin-left peer-placeholder-shown:top-2 peer-focus:-top-[0.8rem] peer-focus:text-blue-500 text-body transition-all pointer-events-none 
               dark:bg-gray-800/20 bg-white
@@ -123,14 +161,16 @@ export const ContactForm = () => {
       {/* BUTTON */}
       <button
         type="submit"
+        disabled={isSubmitting}
         className="
           w-full py-3 rounded-xl font-semibold text-white 
           bg-blue-600 hover:bg-blue-700 active:scale-95 
-          shadow-lg shadow-blue-500/30 transition-all cursor-pointer
+          shadow-lg shadow-blue-500/30 transition-all cursor-pointer disabled:opacity-60
         "
       >
-        Send Message 🚀
+        {isSubmitting ? "Sending…" : "Send Message 🚀"}
       </button>
+      {notice && <p role={notice.ok ? "status" : "alert"} className={notice.ok ? "text-sm" : "text-sm text-red-600 dark:text-red-400"}>{notice.message}</p>}
     </form>
   );
 };

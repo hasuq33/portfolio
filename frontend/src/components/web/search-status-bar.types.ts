@@ -33,6 +33,7 @@ export interface ViewSearchConfig {
   filterOptions?: ViewFilter[];
   groupByOptions?: ViewChoice[];
   viewOptions?: ViewChoice[];
+  showViewLabels?: boolean;
   defaultView?: string | null;
 }
 

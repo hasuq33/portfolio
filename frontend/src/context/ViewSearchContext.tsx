@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { readViewSearch, writeViewSearch } from "@/components/web/view-search-url";
 import {
   createViewSearchState,
   defaultViewSearchConfig,
@@ -91,4 +93,31 @@ export function useViewSearch() {
   const context = useContext(ViewSearchContext);
   if (!context) throw new Error("useViewSearch must be used inside ViewSearchProvider");
   return context;
+}
+
+/** Routes that opt in own their search config; their filter state lives in the URL. */
+export function UrlViewSearchProvider({ children, config }: { children: ReactNode; config: ViewSearchConfig }) {
+  const params = useSearchParams();
+  const queryString = params.toString();
+  const state = useMemo(() => readViewSearch(new URLSearchParams(queryString), config), [config, queryString]);
+  const change = useCallback((update: (previous: ViewSearchState) => ViewSearchState, replace = false) => {
+    const url = new URL(window.location.href);
+    writeViewSearch(url.searchParams, update(readViewSearch(url.searchParams, config)));
+    if (url.href !== window.location.href)
+      window.history[replace ? "replaceState" : "pushState"](null, "", url);
+  }, [config]);
+  const value = useMemo<ViewSearchContextValue>(() => ({
+    config, state, configure: () => {}, reset: () => {},
+    clear: () => change((previous) => ({ ...createViewSearchState(config), view: previous.view })),
+    setQuery: (query) => change((previous) => ({ ...previous, query: query.slice(0, 500) }), true),
+    setSearchField: (searchField) => change((previous) => ({ ...previous, searchField })),
+    toggleFilter: (filter) => change((previous) => ({
+      ...previous, filters: previous.filters.some((item) => item.id === filter.id)
+        ? previous.filters.filter((item) => item.id !== filter.id)
+        : [...previous.filters.filter((item) => item.field !== filter.field), filter],
+    })),
+    setGroupBy: (groupBy) => change((previous) => ({ ...previous, groupBy })),
+    setView: (view) => change((previous) => ({ ...previous, view })),
+  }), [change, config, state]);
+  return <ViewSearchContext.Provider value={value}>{children}</ViewSearchContext.Provider>;
 }

@@ -27,6 +27,32 @@ import { Button } from "@/components/ui/button";
 import { ConfigField } from "@/components/types/config";
 import WidgetRenderer from "@/components/core/widgets/WidgetRenderer";
 import { cn } from "@/lib/utils";
+import { relationValueId } from "@/lib/relation-service";
+
+export function resolveFormField(field: ConfigField, data: Record<string, unknown>): ConfigField {
+  const relation = field.relation;
+  if (!relation || !(relation.companyField || relation.companyContextField || relation.contextFields))
+    return field;
+  const companyField = relation.companyField ?? relation.companyContextField;
+  const companyId = companyField ? relationValueId(data[companyField]) : relation.contextCompanyId;
+  return {
+    ...field,
+    disabled: field.disabled || Boolean(companyField && !companyId),
+    relation: {
+      ...relation,
+      contextCompanyId: companyId || undefined,
+      ...(relation.companyField && {
+        creationDefaults: { ...relation.creationDefaults, companyId: companyId || null },
+      }),
+      domain: [
+        ...(relation.domain ?? []),
+        ...(relation.companyField ? [["companyId", "=", companyId || null] as [string, string, unknown]] : []),
+        ...Object.entries(relation.contextFields ?? {}).map(([target, source]): [string, string, unknown] =>
+          [target, "=", relationValueId(data[source]) || null]),
+      ],
+    },
+  };
+}
 
 export type FormDensity = "comfortable" | "compact";
 
@@ -39,6 +65,7 @@ export interface FormSectionConfig {
 }
 
 export interface FormNotebookPage {
+  content?: ReactNode;
   id: string;
   label: string;
   description?: string;
@@ -75,6 +102,8 @@ interface FormViewProps<TRecord extends Record<string, unknown>> {
   onDiscard?: () => void;
   onClose: () => void;
   actions?: ReactNode;
+  summary?: ReactNode;
+  history?: ReactNode;
   breadcrumbs?: FormBreadcrumb[];
   recordNavigation?: FormRecordNavigation;
 }
@@ -101,12 +130,14 @@ function FormSection<TRecord extends Record<string, unknown>>({
   resetKey: number;
 }) {
   const hasHeading = Boolean(section.title || section.description);
-  const companyKey = JSON.stringify(section.fields.map(field => field.relation?.companyField ? data[field.relation.companyField] : null));
-  const visibleFields = useMemo(() => section.fields.filter(field => !field.invisible).map(field => {
-    if (!field.relation?.companyField) return field;
-    const companyId = data[field.relation.companyField];
-    return { ...field, relation: { ...field.relation, contextCompanyId: companyId ? String(companyId) : undefined, creationDefaults: { ...field.relation.creationDefaults, companyId: companyId || null }, domain: [...(field.relation.domain ?? []), ["companyId", "=", companyId || null] as [string, string, unknown]] } };
-  }), [section.fields, companyKey]);
+  const context = JSON.stringify(Object.fromEntries(section.fields.flatMap(({ relation }) =>
+    [relation?.companyField, relation?.companyContextField, ...Object.values(relation?.contextFields ?? {})]
+      .filter((field): field is string => Boolean(field))
+      .map((field) => [field, relationValueId(data[field])]))));
+  const visibleFields = useMemo(() => {
+    const relationData = JSON.parse(context) as Record<string, unknown>;
+    return section.fields.filter(field => !field.invisible).map(field => resolveFormField(field, relationData));
+  }, [section.fields, context]);
 
   return (
     <section
@@ -137,7 +168,8 @@ function FormSection<TRecord extends Record<string, unknown>>({
               widget={field.widget}
               field={field}
               value={data[field.name] ?? (field.widget === "switch" ? false : "")}
-              readonly={readonly || Boolean(field.readonly) || Boolean(field.readonlyAfterCreate && data._id !== "new")}
+              readonly={readonly || Boolean(field.readonly) || Boolean(field.readonlyAfterCreate && data._id !== "new") ||
+                Boolean(field.readonlyUnless && data._id !== "new" && !data[field.readonlyUnless])}
               disabled={disabled || Boolean(field.disabled)}
               error={errors[field.name]}
               density={density}
@@ -171,6 +203,8 @@ export function FormView<TRecord extends Record<string, unknown>>({
   onDiscard,
   onClose,
   actions,
+  summary,
+  history,
   breadcrumbs = [],
   recordNavigation,
 }: FormViewProps<TRecord>) {
@@ -417,6 +451,7 @@ export function FormView<TRecord extends Record<string, unknown>>({
         </div>
       </header>
 
+      {summary}
       {formError && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
@@ -441,6 +476,7 @@ export function FormView<TRecord extends Record<string, unknown>>({
         ))}
       </div>
 
+      {history}
       {notebooks.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-border/70 bg-card/70 shadow-sm dark:bg-card/50">
           <div className="overflow-x-auto whitespace-nowrap border-b border-border/60 bg-muted/20 px-3 pt-1.5">
@@ -490,6 +526,7 @@ export function FormView<TRecord extends Record<string, unknown>>({
                 </p>
               )}
               <div className="divide-y divide-border/60">
+                {activePage.content}
                 {activePage.sections.map((section) => (
                   <FormSection
                     key={section.id}
