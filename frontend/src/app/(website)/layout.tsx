@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/theme_provider";
 import { configuredWebsiteOrigin } from "@/lib/website-origin";
+import NextTopLoader from "nextjs-toploader";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -35,6 +36,7 @@ export default function WebsiteLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <NextTopLoader showSpinner={false} showForHashAnchor={false} />
           <div className="balark-site">
             <Header />
             <main id="main-content" tabIndex={-1}>

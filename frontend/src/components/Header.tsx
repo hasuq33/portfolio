@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { BalarkBrand } from "@/components/website/BalarkBrand";
 import {
@@ -90,11 +91,11 @@ function ProductsMenu() {
             hidden={industry !== index}
           >
             {products.map((product) => (
-              <a key={product.id} href={"/#" + product.id}>
+              <Link key={product.id} href={"/#" + product.id}>
                 <strong>{product.name}</strong>
                 <span>{product.status}</span>
                 <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
+              </Link>
             ))}
           </div>
         ))}
@@ -173,9 +174,9 @@ export default function Header() {
           data-mobile-open={mobileOpen}
         >
           <ProductsMenu />
-          <a className="bt-nav-control" href={websiteRoutes.novaApps}>
+          <Link className="bt-nav-control" href={websiteRoutes.novaApps}>
             Nova Apps
-          </a>
+          </Link>
           <details
             name="balark-header-menu"
             className="bt-disclosure bt-company-menu"
@@ -186,25 +187,25 @@ export default function Header() {
             <ul className="bt-popover">
               {companyLinks.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href}>
+                  <Link href={link.href}>
                     {link.label}
                     <ArrowUpRight size={14} aria-hidden="true" />
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
           </details>
-          <a
+          <Link
             className="bt-nav-control bt-mobile-contact"
             href={websiteRoutes.contact}
           >
             Contact Us <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+          </Link>
         </nav>
         <div className="bt-header__actions">
-          <a className="bt-header-contact" href={websiteRoutes.contact}>
+          <Link className="bt-header-contact" href={websiteRoutes.contact}>
             Contact Us <ArrowUpRight size={15} aria-hidden="true" />
-          </a>
+          </Link>
           <details
             name="balark-header-menu"
             className="bt-disclosure bt-theme-menu"
