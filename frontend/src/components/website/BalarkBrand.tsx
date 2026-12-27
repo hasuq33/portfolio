@@ -1,4 +1,5 @@
 import { websiteRoutes } from "@/config/website-navigation";
+import Link from "next/link";
 
 export function BalarkMark() {
   return (
@@ -14,7 +15,7 @@ export function BalarkMark() {
 
 export function BalarkBrand() {
   return (
-    <a
+    <Link
       href={websiteRoutes.home}
       className="bt-brand"
       aria-label="Balark Technologies homepage"
@@ -23,6 +24,6 @@ export function BalarkBrand() {
       <span className="bt-brand__name">
         Balark<span>Technologies</span>
       </span>
-    </a>
+    </Link>
   );
 }

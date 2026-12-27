@@ -41,8 +41,8 @@ export default async function BlogsPage({ searchParams }: { searchParams: Promis
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-600 dark:text-gray-300">{result?.total ?? 0} {(result?.total ?? 0) === 1 ? "article" : "articles"}</p>
           <nav aria-label="Blog display" className="inline-flex rounded-lg border border-gray-300 p-1 dark:border-gray-600">
-            <Link href={href(category, Number(page) || 1, "cards")} aria-current={view === "cards" ? "page" : undefined} className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:outline-2 ${view === "cards" ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-800"}`}><LayoutGrid size={16} />Cards</Link>
-            <Link href={href(category, Number(page) || 1, "list")} aria-current={view === "list" ? "page" : undefined} className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:outline-2 ${view === "list" ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-800"}`}><List size={16} />List</Link>
+            <Link href={href(category, Number(page) || 1, "cards")} scroll={false} aria-current={view === "cards" ? "page" : undefined} className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:outline-2 ${view === "cards" ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-800"}`}><LayoutGrid size={16} />Cards</Link>
+            <Link href={href(category, Number(page) || 1, "list")} scroll={false} aria-current={view === "list" ? "page" : undefined} className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:outline-2 ${view === "list" ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-800"}`}><List size={16} />List</Link>
           </nav>
         </div>
         {search && <p className="mb-5 text-sm text-gray-600 dark:text-gray-300">{result?.total ?? 0} results for “{search}”</p>}

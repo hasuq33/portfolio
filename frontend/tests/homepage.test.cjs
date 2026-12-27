@@ -121,3 +121,43 @@ test("sitemap and robots use the configured public origin", (t) => {
   assert.equal(robots().sitemap, "https://balark.example/sitemap.xml");
   assert.ok(robots().rules.disallow.includes("/web"));
 });
+
+test("blog display links preserve scroll, search, category and pagination", async (t) => {
+  const BlogsPage = require("../src/app/(website)/blogs/page.tsx").default;
+  const Link = require("next/link").default;
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(String(url).endsWith("/categories") ? [] : {
+      records: [], total: 30, page: 2, limit: 12,
+    }),
+  );
+  function find(node, predicate) {
+    if (Array.isArray(node)) return node.flatMap(child => find(child, predicate));
+    if (!node || typeof node !== "object") return [];
+    return [...(predicate(node) ? [node] : []), ...find(node.props?.children, predicate)];
+  }
+  for (const view of ["cards", "list"]) {
+    const tree = await BlogsPage({ searchParams: Promise.resolve({
+      search: "ERP & CRM", category: "engineering", page: "2", view,
+    }) });
+    const [display] = find(tree, node => node.props?.["aria-label"] === "Blog display");
+    const links = find(display, node => node.type === Link);
+    assert.equal(links.length, 2);
+    for (const [index, link] of links.entries()) {
+      assert.equal(link.props.scroll, false);
+      const url = new URL(link.props.href, "https://balark.example");
+      assert.equal(url.pathname, "/blogs");
+      assert.deepEqual(Object.fromEntries(url.searchParams), {
+        search: "ERP & CRM", category: "engineering", page: "2",
+        view: index === 0 ? "cards" : "list",
+      });
+      assert.equal(link.props["aria-current"], url.searchParams.get("view") === view ? "page" : undefined);
+    }
+  }
+});
+
+test("the shared website brand uses Next.js navigation", () => {
+  const { BalarkBrand } = require("../src/components/website/BalarkBrand.tsx");
+  const brand = BalarkBrand();
+  assert.equal(brand.type, require("next/link").default);
+  assert.equal(brand.props.href, "/");
+});
