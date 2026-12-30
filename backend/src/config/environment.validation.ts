@@ -1,4 +1,5 @@
 import { durationToMilliseconds } from '../auth/auth.constants';
+import { parseDiscussEncryptionKeyRing } from '../discuss/encryption/message-encryption.service';
 import 'dotenv';
 
 export function validateEnvironment(config: Record<string, unknown>) {
@@ -34,6 +35,31 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(
       'PASSWORD_RESET_EXPIRES_MINUTES must be between 5 and 1440.',
     );
+  }
+
+  const discussKeys = config.DISCUSS_ENCRYPTION_KEYS;
+  if (typeof discussKeys === 'string' && discussKeys.trim()) {
+    const ring = parseDiscussEncryptionKeyRing(
+      discussKeys,
+      typeof config.DISCUSS_ENCRYPTION_ACTIVE_KEY_VERSION === 'string'
+        ? config.DISCUSS_ENCRYPTION_ACTIVE_KEY_VERSION
+        : undefined,
+    );
+    for (const secret of [accessSecret, refreshSecret]) {
+      const secretBytes = Buffer.from(secret, 'utf8');
+      if (
+        secretBytes.length >= 32 &&
+        [...ring.keys.values()].some(
+          (key) => key.length === 32 && key.equals(secretBytes.subarray(0, 32)),
+        )
+      ) {
+        throw new Error(
+          'DISCUSS_ENCRYPTION_KEYS must be different from JWT secrets.',
+        );
+      }
+    }
+  } else if (config.NODE_ENV === 'production') {
+    throw new Error('DISCUSS_ENCRYPTION_KEYS is required in production.');
   }
 
   if (config.NODE_ENV === 'production') {

@@ -12,20 +12,14 @@ import {
 
 import { FileInterceptor } from '@nestjs/platform-express';
 
-import type {
-  Request,
-  Response,
-} from 'express';
+import type { Request, Response } from 'express';
 
 import type { HydratedDocument } from 'mongoose';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { User } from '../schemas/user.schema';
 
-import {
-  AttachmentsService,
-  MAX_IMAGE_BYTES,
-} from './attachments.service';
+import { AttachmentsService, MAX_IMAGE_BYTES } from './attachments.service';
 
 import { Attachment } from './attachments.schema';
 import type { UploadedImage } from './types/uploaded-image.type';
@@ -34,10 +28,7 @@ type AuthenticatedRequest = Request & {
   user: HydratedDocument<User>;
 };
 
-function sendImage(
-  response: Response,
-  attachment: Attachment,
-) {
+function sendImage(response: Response, attachment: Attachment) {
   response.set({
     'Content-Type': attachment.mimeType,
     'Content-Length': String(attachment.data.length),
@@ -52,9 +43,7 @@ function sendImage(
 @Controller('attachments')
 @UseGuards(JwtAuthGuard)
 export class AttachmentsController {
-  constructor(
-    private readonly service: AttachmentsService,
-  ) {}
+  constructor(private readonly service: AttachmentsService) {}
 
   @Post('images')
   @UseInterceptors(
@@ -69,10 +58,7 @@ export class AttachmentsController {
     @Req() request: AuthenticatedRequest,
     @UploadedFile() file?: UploadedImage,
   ) {
-    return this.service.upload(
-      request.user,
-      file,
-    );
+    return this.service.upload(request.user, file);
   }
 
   @Get('images/:id')
@@ -81,39 +67,20 @@ export class AttachmentsController {
     @Param('id') id: string,
     @Res() response: Response,
   ) {
-    const attachment =
-      await this.service.privateImage(
-        request.user,
-        id,
-      );
+    const attachment = await this.service.privateImage(request.user, id);
 
-    sendImage(
-      response,
-      attachment,
-    );
+    sendImage(response, attachment);
   }
 }
 
 @Controller('public/attachments')
 export class PublicAttachmentsController {
-  constructor(
-    private readonly service: AttachmentsService,
-  ) {}
+  constructor(private readonly service: AttachmentsService) {}
 
   @Get('images/:id')
-  async image(
-    @Param('id') id: string,
-    @Res() response: Response,
-  ) {
-    const attachment =
-      await this.service.image(
-        id,
-        true,
-      );
+  async image(@Param('id') id: string, @Res() response: Response) {
+    const attachment = await this.service.image(id, true);
 
-    sendImage(
-      response,
-      attachment,
-    );
+    sendImage(response, attachment);
   }
 }

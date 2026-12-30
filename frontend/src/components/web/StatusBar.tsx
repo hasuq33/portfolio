@@ -2,6 +2,7 @@
 import ProfileDropdown from "./ProfileDropdown";
 import { useUser } from "@/context/UserContext";
 import { ThemeToggler } from "../ThemeToggler";
+import { DiscussNotificationMenu } from "../discuss/DiscussNotificationMenu";
 
 const StatusBar = () => {
   const {user, loading} = useUser();
@@ -16,6 +17,7 @@ const StatusBar = () => {
         <span className="text-sm">
           Welcome, <span className="text-foreground font-medium">{user?.name || user.login}</span>
         </span>
+        <DiscussNotificationMenu />
         <ProfileDropdown user={user}/>
         <ThemeToggler propsClass=""/>
     </div>

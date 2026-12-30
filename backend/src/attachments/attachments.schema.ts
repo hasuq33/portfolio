@@ -50,5 +50,4 @@ export class Attachment {
   createdBy!: Types.ObjectId;
 }
 
-export const AttachmentSchema =
-  SchemaFactory.createForClass(Attachment);
+export const AttachmentSchema = SchemaFactory.createForClass(Attachment);

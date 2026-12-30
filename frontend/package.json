@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "test:editor": "node --test tests/editor.test.cjs tests/editor-widget.test.cjs tests/content-styles.test.cjs",
+    "test:discuss": "node --test tests/discuss.test.cjs",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",

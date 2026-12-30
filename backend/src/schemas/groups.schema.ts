@@ -1,13 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { HydratedDocument, Types } from 'mongoose';
-import {
-  MENU_ITEM_IDS,
-  MODEL_ACCESS_KEYS,
-} from '../access/access.constants';
-import type {
-  MenuItemId,
-  ModelAccessKey,
-} from '../access/access.constants';
+import { MENU_ITEM_IDS, MODEL_ACCESS_KEYS } from '../access/access.constants';
+import type { MenuItemId, ModelAccessKey } from '../access/access.constants';
 
 export type GroupDocument = HydratedDocument<Group>;
 

@@ -4,7 +4,9 @@ import { ModelAccessGuard } from './model-access.guard';
 describe('ModelAccessGuard', () => {
   const reflector = { getAllAndOverride: jest.fn() };
   const accessService = {
-    modelKeyFor: jest.fn((modelName: string) => modelName === 'Company' ? 'companies' : undefined),
+    modelKeyFor: jest.fn((modelName: string) =>
+      modelName === 'Company' ? 'companies' : undefined,
+    ),
     assertModelPermission: jest.fn(),
   };
   const context = (request: Record<string, unknown>) => ({
@@ -21,14 +23,21 @@ describe('ModelAccessGuard', () => {
       permission: 'write',
     });
     accessService.assertModelPermission.mockResolvedValue(undefined);
-    const guard = new ModelAccessGuard(reflector as never, accessService as never);
+    const guard = new ModelAccessGuard(
+      reflector as never,
+      accessService as never,
+    );
 
-    await expect(guard.canActivate(context({
-      params: { model: 'Company' },
-      body: { active: false },
-      headers: {},
-      user: { _id: 'user-id' },
-    }) as never)).resolves.toBe(true);
+    await expect(
+      guard.canActivate(
+        context({
+          params: { model: 'Company' },
+          body: { active: false },
+          headers: {},
+          user: { _id: 'user-id' },
+        }) as never,
+      ),
+    ).resolves.toBe(true);
     expect(accessService.assertModelPermission).toHaveBeenCalledWith(
       expect.anything(),
       'companies',
@@ -42,13 +51,20 @@ describe('ModelAccessGuard', () => {
       modelParam: 'model',
       permission: 'read',
     });
-    const guard = new ModelAccessGuard(reflector as never, accessService as never);
+    const guard = new ModelAccessGuard(
+      reflector as never,
+      accessService as never,
+    );
 
-    await expect(guard.canActivate(context({
-      params: { model: 'Unknown' },
-      body: {},
-      headers: {},
-      user: { _id: 'user-id' },
-    }) as never)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      guard.canActivate(
+        context({
+          params: { model: 'Unknown' },
+          body: {},
+          headers: {},
+          user: { _id: 'user-id' },
+        }) as never,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

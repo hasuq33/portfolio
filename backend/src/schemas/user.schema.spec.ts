@@ -3,20 +3,27 @@ import { UserSchema, type User } from './user.schema';
 
 describe('UserSchema company references', () => {
   it('uses a multi-company reference and an all-companies flag', () => {
-    const companyIds = UserSchema.path('companyIds') as mongoose.Schema.Types.Array;
-    const groupIds = UserSchema.path('groupIds') as mongoose.Schema.Types.Array;
+    const companyIds = UserSchema.path('companyIds');
+    const groupIds = UserSchema.path('groupIds');
 
     expect(UserSchema.path('companyName')).toBeUndefined();
     expect(companyIds).toBeDefined();
-    expect((companyIds.caster as mongoose.SchemaType).options.ref).toBe('Company');
+    expect((companyIds.caster as mongoose.SchemaType).options.ref).toBe(
+      'Company',
+    );
     expect(companyIds.options.default).toEqual([]);
     expect((groupIds.caster as mongoose.SchemaType).options.ref).toBe('Group');
     expect(groupIds.options.default).toEqual([]);
-    expect(UserSchema.path('allowedToAllCompanies').options.default).toBe(false);
+    expect(UserSchema.path('allowedToAllCompanies').options.default).toBe(
+      false,
+    );
   });
 
   it('rejects malformed company ObjectIds', async () => {
-    const UserModel = mongoose.model(`UserSchemaTest${new Types.ObjectId()}`, UserSchema.clone());
+    const UserModel = mongoose.model(
+      `UserSchemaTest${new Types.ObjectId()}`,
+      UserSchema.clone(),
+    );
     const user = new UserModel({
       login: 'schema-test',
       email: 'schema-test@example.com',
@@ -30,7 +37,10 @@ describe('UserSchema company references', () => {
   });
 
   it('accepts multiple Company ObjectIds', async () => {
-    const UserModel = mongoose.model<User>(`UserCompanyIdsTest${new Types.ObjectId()}`, UserSchema.clone());
+    const UserModel = mongoose.model<User>(
+      `UserCompanyIdsTest${new Types.ObjectId()}`,
+      UserSchema.clone(),
+    );
     const companyIds = [new Types.ObjectId(), new Types.ObjectId()];
     const user = new UserModel({
       login: 'multi-company-test',

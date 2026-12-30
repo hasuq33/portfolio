@@ -112,6 +112,8 @@ export class CommunicationGateway
     socket: Duplex,
     head: Buffer,
   ) => {
+    // Another realtime gateway owns this upgrade path.
+    if (request.url?.startsWith('/discuss/live')) return;
     if (request.url !== '/communication/live') {
       socket.destroy();
       return;

@@ -1,10 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import {
-  ADMIN_MODEL_ACCESS,
-  MENU_ITEM_IDS,
-} from '../access/access.constants';
+import { ADMIN_MODEL_ACCESS, MENU_ITEM_IDS } from '../access/access.constants';
 import { Company } from '../schemas/company.schema';
 import { Group } from '../schemas/groups.schema';
 
@@ -51,7 +48,8 @@ export class GroupSeeder {
       )
       .exec();
 
-    if (!group) throw new Error('The Administrator Group could not be created.');
+    if (!group)
+      throw new Error('The Administrator Group could not be created.');
     this.logger.log('Administrator Group is ready.');
     return group;
   }

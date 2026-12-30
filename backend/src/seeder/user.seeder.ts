@@ -25,8 +25,7 @@ export class UserSeeder implements OnModuleInit {
     const adminGroup = await this.groupSeeder.ensureAdminGroup(company._id);
     const login = this.configService.get<string>('SEED_DEMO_LOGIN') ?? 'admin';
     const email =
-      this.configService.get<string>('SEED_DEMO_EMAIL') ??
-      'admin@example.com';
+      this.configService.get<string>('SEED_DEMO_EMAIL') ?? 'admin@example.com';
     const existingDemoUser = await this.userModel
       .findOne({ $or: [{ login }, { email: email.toLowerCase() }] })
       .exec();

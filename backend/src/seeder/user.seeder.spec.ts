@@ -40,11 +40,13 @@ describe('UserSeeder company assignment', () => {
 
     await seeder.onModuleInit();
 
-    expect(userModel.create).toHaveBeenCalledWith(expect.objectContaining({
-      companyIds: [companyId],
-      groupIds: [groupId],
-      allowedToAllCompanies: true,
-    }));
+    expect(userModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        companyIds: [companyId],
+        groupIds: [groupId],
+        allowedToAllCompanies: true,
+      }),
+    );
   });
 
   it('updates an existing demo admin without creating another user', async () => {

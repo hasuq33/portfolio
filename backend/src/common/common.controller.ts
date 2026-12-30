@@ -27,20 +27,34 @@ import { RequireModelParamAccess } from '../access/require-model-access.decorato
 @UseGuards(JwtAuthGuard, ModelAccessGuard)
 @Controller('api/:model')
 export class CommonController {
-  constructor(private readonly commonService: CommonService, private readonly crm: CrmService, private readonly access: AccessService) {}
+  constructor(
+    private readonly commonService: CommonService,
+    private readonly crm: CrmService,
+    private readonly access: AccessService,
+  ) {}
   private readonly logger = new Logger(CommonController.name);
 
   @Post('access')
   @RequireModelParamAccess('model', 'read')
   async modelAccess(@Param('model') model: string, @Req() request: CrmRequest) {
-    if (['CrmStage', 'CrmSalesTeam', 'CrmLostReason'].includes(model)) return this.crm.configurationAccess(crmContext(request));
-    return this.access.getModelAccess(request.user, this.access.modelKeyFor(model), crmContext(request).companyId);
+    if (['CrmStage', 'CrmSalesTeam', 'CrmLostReason'].includes(model))
+      return this.crm.configurationAccess(crmContext(request));
+    return this.access.getModelAccess(
+      request.user,
+      this.access.modelKeyFor(model),
+      crmContext(request).companyId,
+    );
   }
 
   @Post()
   @RequireModelParamAccess('model', 'create')
-  async create(@Param('model') model: string, @Body() data: any, @Req() request: CrmRequest) {
-    if (isCrmModel(model)) return this.crm.create(model, data, crmContext(request));
+  async create(
+    @Param('model') model: string,
+    @Body() data: any,
+    @Req() request: CrmRequest,
+  ) {
+    if (isCrmModel(model))
+      return this.crm.create(model, data, crmContext(request));
     this.logger.log(`api/${model}`);
     return this.commonService.create(model, data, String(request.user._id));
   }
@@ -64,14 +78,19 @@ export class CommonController {
     },
     @Req() request: CrmRequest,
   ) {
-    if (isCrmModel(model)) return this.crm.search(model, body, crmContext(request));
+    if (isCrmModel(model))
+      return this.crm.search(model, body, crmContext(request));
     this.logger.log(`SEARCH api/${model}`);
     return this.commonService.searchRead(model, body);
   }
 
   @Post('read')
   @RequireModelParamAccess('model', 'read')
-  async read(@Param('model') model: string, @Body('id') id: string, @Req() request: CrmRequest) {
+  async read(
+    @Param('model') model: string,
+    @Body('id') id: string,
+    @Req() request: CrmRequest,
+  ) {
     if (isCrmModel(model)) return this.crm.read(model, id, crmContext(request));
     this.logger.log(`READ api/${model}/${id}`);
     return this.commonService.findById(model, id);
@@ -85,14 +104,20 @@ export class CommonController {
     @Body() data: any,
     @Req() request: CrmRequest,
   ) {
-    if (isCrmModel(model)) return this.crm.update(model, id, data, crmContext(request));
+    if (isCrmModel(model))
+      return this.crm.update(model, id, data, crmContext(request));
     return this.commonService.update(model, id, data);
   }
 
   @Delete(':id')
   @RequireModelParamAccess('model', 'delete')
-  async delete(@Param('model') model: string, @Param('id') id: string, @Req() request: CrmRequest) {
-    if (isCrmModel(model)) return this.crm.remove(model, id, crmContext(request));
+  async delete(
+    @Param('model') model: string,
+    @Param('id') id: string,
+    @Req() request: CrmRequest,
+  ) {
+    if (isCrmModel(model))
+      return this.crm.remove(model, id, crmContext(request));
     return this.commonService.delete(model, id);
   }
 }

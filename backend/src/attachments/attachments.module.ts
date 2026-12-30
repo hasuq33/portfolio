@@ -4,15 +4,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { AccessModule } from '../access/access.module';
 
-import {
-  Blogs,
-  BlogsSchema,
-} from '../schemas/blogs.schema';
+import { Blogs, BlogsSchema } from '../schemas/blogs.schema';
 
-import {
-  Attachment,
-  AttachmentSchema,
-} from './attachments.schema';
+import { Attachment, AttachmentSchema } from './attachments.schema';
 
 import { AttachmentsService } from './attachments.service';
 
@@ -38,13 +32,8 @@ import {
     ]),
   ],
 
-  providers: [
-    AttachmentsService,
-  ],
+  providers: [AttachmentsService],
 
-  controllers: [
-    AttachmentsController,
-    PublicAttachmentsController,
-  ],
+  controllers: [AttachmentsController, PublicAttachmentsController],
 })
 export class AttachmentsModule {}

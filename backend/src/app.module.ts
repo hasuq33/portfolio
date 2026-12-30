@@ -11,6 +11,7 @@ import { AccessModule } from './access/access.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { ProjectsModule } from './projects/projects.module';
 import { HrModule } from './hr/hr.module';
+import { DiscussModule } from './discuss/discuss.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { HrModule } from './hr/hr.module';
     UsersModule,
     ProjectsModule,
     HrModule,
+    DiscussModule,
   ],
   providers: [
     {

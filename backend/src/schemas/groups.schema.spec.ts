@@ -3,13 +3,18 @@ import { MENU_ITEM_IDS } from '../access/access.constants';
 import { GroupSchema, type Group } from './groups.schema';
 
 const createGroupModel = () =>
-  mongoose.model<Group>(`GroupSchemaTest${new Types.ObjectId()}`, GroupSchema.clone());
+  mongoose.model<Group>(
+    `GroupSchemaTest${new Types.ObjectId()}`,
+    GroupSchema.clone(),
+  );
 
 describe('GroupSchema', () => {
   it('defines company, menu, model access, and archive fields', () => {
-    const companyIds = GroupSchema.path('companyIds') as mongoose.Schema.Types.Array;
+    const companyIds = GroupSchema.path('companyIds');
 
-    expect((companyIds.caster as mongoose.SchemaType).options.ref).toBe('Company');
+    expect((companyIds.caster as mongoose.SchemaType).options.ref).toBe(
+      'Company',
+    );
     expect(GroupSchema.path('menuItemIds')).toBeDefined();
     expect(GroupSchema.path('modelAccess')).toBeDefined();
     expect(GroupSchema.path('active').options.default).toBe(true);
@@ -23,7 +28,13 @@ describe('GroupSchema', () => {
       companyIds,
       menuItemIds: [...MENU_ITEM_IDS, 'users'],
       modelAccess: [
-        { model: 'users', read: true, create: false, write: true, delete: false },
+        {
+          model: 'users',
+          read: true,
+          create: false,
+          write: true,
+          delete: false,
+        },
       ],
     });
 
