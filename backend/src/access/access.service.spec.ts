@@ -14,18 +14,36 @@ describe('AccessService', () => {
 
   it('combines menus and CRUD permissions from multiple Groups additively', async () => {
     const groupModel = {
-      find: jest.fn(() => query([
-        {
-          companyIds: [companyA],
-          menuItemIds: ['users', 'crm'],
-          modelAccess: [{ model: 'users', read: true, create: false, write: false, delete: false }],
-        },
-        {
-          companyIds: [companyB],
-          menuItemIds: ['users', 'companies'],
-          modelAccess: [{ model: 'users', read: false, create: true, write: true, delete: false }],
-        },
-      ])),
+      find: jest.fn(() =>
+        query([
+          {
+            companyIds: [companyA],
+            menuItemIds: ['users', 'crm'],
+            modelAccess: [
+              {
+                model: 'users',
+                read: true,
+                create: false,
+                write: false,
+                delete: false,
+              },
+            ],
+          },
+          {
+            companyIds: [companyB],
+            menuItemIds: ['users', 'companies'],
+            modelAccess: [
+              {
+                model: 'users',
+                read: false,
+                create: true,
+                write: true,
+                delete: false,
+              },
+            ],
+          },
+        ]),
+      ),
     };
     const service = new AccessService(groupModel as never);
     const user = {
@@ -45,18 +63,20 @@ describe('AccessService', () => {
 
   it('filters assigned Groups by an explicit current Company', async () => {
     const groupModel = {
-      find: jest.fn(() => query([
-        {
-          companyIds: [companyA],
-          menuItemIds: ['users'],
-          modelAccess: [{ model: 'users', read: true }],
-        },
-        {
-          companyIds: [companyB],
-          menuItemIds: ['companies'],
-          modelAccess: [{ model: 'companies', read: true }],
-        },
-      ])),
+      find: jest.fn(() =>
+        query([
+          {
+            companyIds: [companyA],
+            menuItemIds: ['users'],
+            modelAccess: [{ model: 'users', read: true }],
+          },
+          {
+            companyIds: [companyB],
+            menuItemIds: ['companies'],
+            modelAccess: [{ model: 'companies', read: true }],
+          },
+        ]),
+      ),
     };
     const service = new AccessService(groupModel as never);
     const user = {
@@ -77,13 +97,15 @@ describe('AccessService', () => {
 
   it('allows all-company context without changing Group permissions', async () => {
     const groupModel = {
-      find: jest.fn(() => query([
-        {
-          companyIds: [companyB],
-          menuItemIds: ['crm'],
-          modelAccess: [{ model: 'users', read: true, create: false }],
-        },
-      ])),
+      find: jest.fn(() =>
+        query([
+          {
+            companyIds: [companyB],
+            menuItemIds: ['crm'],
+            modelAccess: [{ model: 'users', read: true, create: false }],
+          },
+        ]),
+      ),
     };
     const service = new AccessService(groupModel as never);
     const user = {
@@ -92,7 +114,10 @@ describe('AccessService', () => {
       allowedToAllCompanies: true,
     };
 
-    const access = await service.resolveUserAccess(user as never, String(companyB));
+    const access = await service.resolveUserAccess(
+      user as never,
+      String(companyB),
+    );
     expect(access.modelAccess.users).toEqual({
       read: true,
       create: false,
@@ -116,13 +141,15 @@ describe('AccessService', () => {
 
   it('rejects model operations not granted by any Group', async () => {
     const groupModel = {
-      find: jest.fn(() => query([
-        {
-          companyIds: [companyA],
-          menuItemIds: [],
-          modelAccess: [{ model: 'companies', read: true, write: false }],
-        },
-      ])),
+      find: jest.fn(() =>
+        query([
+          {
+            companyIds: [companyA],
+            menuItemIds: [],
+            modelAccess: [{ model: 'companies', read: true, write: false }],
+          },
+        ]),
+      ),
     };
     const service = new AccessService(groupModel as never);
     const user = {

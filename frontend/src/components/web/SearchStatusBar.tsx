@@ -15,6 +15,7 @@ import { useUser } from "@/context/UserContext";
 import { useViewSearch } from "@/context/ViewSearchContext";
 import { ThemeToggler } from "../ThemeToggler";
 import { ViewSearchInputBox } from "../SearchBox/SearchBox";
+import { DiscussNotificationMenu } from "../discuss/DiscussNotificationMenu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -163,12 +164,15 @@ export const SearchStatusBar = () => {
           </Button>
         )}
 
-        <div className="ml-auto hidden items-center gap-3 border-l pl-3 lg:flex">
-          <span className="text-sm text-muted-foreground">
-            Welcome, <span className="font-medium text-foreground">{user.name || user.login}</span>
-          </span>
-          <ProfileDropdown user={user} />
-          <ThemeToggler propsClass="hidden lg:block" />
+        <div className="ml-auto flex items-center gap-2">
+          <DiscussNotificationMenu />
+          <div className="hidden items-center gap-3 border-l pl-3 lg:flex">
+            <span className="text-sm text-muted-foreground">
+              Welcome, <span className="font-medium text-foreground">{user.name || user.login}</span>
+            </span>
+            <ProfileDropdown user={user} />
+            <ThemeToggler propsClass="hidden lg:block" />
+          </div>
         </div>
       </div>
 

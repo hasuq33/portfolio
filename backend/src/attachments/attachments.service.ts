@@ -7,11 +7,7 @@ import {
 
 import { InjectModel } from '@nestjs/mongoose';
 
-import {
-  HydratedDocument,
-  Model,
-  Types,
-} from 'mongoose';
+import { HydratedDocument, Model, Types } from 'mongoose';
 
 import sharp from 'sharp';
 
@@ -37,22 +33,11 @@ export class AttachmentsService {
     private readonly access: AccessService,
   ) {}
 
-  async upload(
-    user: HydratedDocument<User>,
-    file?: UploadedImage,
-  ) {
-    const permissions = await this.access.getModelAccess(
-      user,
-      'blogs',
-    );
+  async upload(user: HydratedDocument<User>, file?: UploadedImage) {
+    const permissions = await this.access.getModelAccess(user, 'blogs');
 
-    if (
-      !permissions.read ||
-      !(permissions.create || permissions.write)
-    ) {
-      throw new ForbiddenException(
-        'You cannot upload blog images.',
-      );
+    if (!permissions.read || !(permissions.create || permissions.write)) {
+      throw new ForbiddenException('You cannot upload blog images.');
     }
 
     if (!file) {
@@ -83,9 +68,7 @@ export class AttachmentsService {
           resolveWithObject: true,
         });
     } catch {
-      throw new BadRequestException(
-        'The image could not be decoded.',
-      );
+      throw new BadRequestException('The image could not be decoded.');
     }
 
     if (output.data.length > MAX_IMAGE_BYTES) {
@@ -112,10 +95,7 @@ export class AttachmentsService {
     };
   }
 
-  async image(
-    id: string,
-    publicOnly: boolean,
-  ) {
+  async image(id: string, publicOnly: boolean) {
     if (!/^[a-f\d]{24}$/i.test(id)) {
       throw new NotFoundException('Image not found.');
     }
@@ -131,9 +111,7 @@ export class AttachmentsService {
       }
     }
 
-    const attachment = await this.attachments
-      .findById(id)
-      .select('+data');
+    const attachment = await this.attachments.findById(id).select('+data');
 
     if (!attachment?.data) {
       throw new NotFoundException('Image not found.');
@@ -142,15 +120,8 @@ export class AttachmentsService {
     return attachment;
   }
 
-  async privateImage(
-    user: HydratedDocument<User>,
-    id: string,
-  ) {
-    await this.access.assertModelPermission(
-      user,
-      'blogs',
-      'read',
-    );
+  async privateImage(user: HydratedDocument<User>, id: string) {
+    await this.access.assertModelPermission(user, 'blogs', 'read');
 
     return this.image(id, false);
   }

@@ -20,7 +20,6 @@ export class CompanySeeder implements OnModuleInit {
   }
 
   async ensureDemoCompany() {
-
     const name =
       this.configService.get<string>('SEED_DEMO_COMPANY') ?? 'My Company';
     const code =

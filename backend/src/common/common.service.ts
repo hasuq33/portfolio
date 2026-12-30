@@ -10,14 +10,21 @@ import { isCrmModel } from '../crm/crm.service';
 
 @Injectable()
 export class CommonService {
-  constructor(@InjectConnection() private readonly connection: Connection, private readonly blogsService: BlogsService) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly blogsService: BlogsService,
+  ) {}
 
   private getModel(modelName: string): Model<any> {
     if (modelName === 'Lead') {
-      throw new BadRequestException('Legacy leads are retained for offline review. Use CrmLead for CRM records.');
+      throw new BadRequestException(
+        'Legacy leads are retained for offline review. Use CrmLead for CRM records.',
+      );
     }
     if (isCrmModel(modelName)) {
-      throw new BadRequestException('CRM operations require an authenticated company context.');
+      throw new BadRequestException(
+        'CRM operations require an authenticated company context.',
+      );
     }
     const model = this.connection.model(modelName);
     if (!model)
@@ -27,7 +34,8 @@ export class CommonService {
   }
 
   async create(modelName: string, data: any, userId?: string) {
-    if (modelName === 'Blogs' || modelName === 'BlogCategory') return this.blogsService.create(modelName, data, userId);
+    if (modelName === 'Blogs' || modelName === 'BlogCategory')
+      return this.blogsService.create(modelName, data, userId);
     if (modelName === 'User') {
       throw new BadRequestException(
         'Use the protected users endpoint to create users.',
@@ -58,7 +66,8 @@ export class CommonService {
   }
 
   async update(modelName: string, id: string, data: any) {
-    if (modelName === 'Blogs' || modelName === 'BlogCategory') return this.blogsService.update(modelName, id, data);
+    if (modelName === 'Blogs' || modelName === 'BlogCategory')
+      return this.blogsService.update(modelName, id, data);
     if (modelName === 'User') {
       throw new BadRequestException(
         'Use the protected users endpoint to update users.',

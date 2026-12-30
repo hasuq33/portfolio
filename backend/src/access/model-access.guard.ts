@@ -27,10 +27,11 @@ export class ModelAccessGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext) {
-    const requirement = this.reflector.getAllAndOverride<ModelAccessRequirement>(
-      MODEL_ACCESS_REQUIREMENT,
-      [context.getHandler(), context.getClass()],
-    );
+    const requirement =
+      this.reflector.getAllAndOverride<ModelAccessRequirement>(
+        MODEL_ACCESS_REQUIREMENT,
+        [context.getHandler(), context.getClass()],
+      );
     if (!requirement) return true;
 
     const request = context.switchToHttp().getRequest<AccessRequest>();

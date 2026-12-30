@@ -12,11 +12,9 @@ export interface ModelAccessRequirement {
 export const RequireModelAccess = (
   modelKey: ModelAccessKey,
   permission: ModelPermission,
-) =>
-  SetMetadata(MODEL_ACCESS_REQUIREMENT, { modelKey, permission });
+) => SetMetadata(MODEL_ACCESS_REQUIREMENT, { modelKey, permission });
 
 export const RequireModelParamAccess = (
   modelParam: string,
   permission: ModelPermission,
-) =>
-  SetMetadata(MODEL_ACCESS_REQUIREMENT, { modelParam, permission });
+) => SetMetadata(MODEL_ACCESS_REQUIREMENT, { modelParam, permission });

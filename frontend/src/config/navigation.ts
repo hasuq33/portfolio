@@ -1,5 +1,5 @@
 export const MENU_ITEMS = [
-  { key: "chat", label: "Chat", href: "/web/chats" },
+  { key: "chat", label: "Discuss", href: "/web/discuss" },
   { key: "dashboard", label: "Dashboard", href: "/web/dashboard" },
   { key: "crm", label: "CRM", href: "/web/crm" },
   { key: "sales", label: "Sales", href: "/web/sales" },

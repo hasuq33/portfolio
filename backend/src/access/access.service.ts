@@ -40,21 +40,37 @@ export class AccessService {
   }
 
   /** Companies where both membership and the requested group permission apply. */
-  async permittedCompanyIds(user: HydratedDocument<User>, modelKey: ModelAccessKey,
-    permission: ModelPermission, currentCompanyId?: string): Promise<Types.ObjectId[]> {
+  async permittedCompanyIds(
+    user: HydratedDocument<User>,
+    modelKey: ModelAccessKey,
+    permission: ModelPermission,
+    currentCompanyId?: string,
+  ): Promise<Types.ObjectId[]> {
     const selected = this.assertCompanyContext(user, currentCompanyId);
-    const groups = await this.groupModel.find({ _id: { $in: user.groupIds ?? [] }, active: true })
-      .select('companyIds modelAccess').lean().exec();
+    const groups = await this.groupModel
+      .find({ _id: { $in: user.groupIds ?? [] }, active: true })
+      .select('companyIds modelAccess')
+      .lean()
+      .exec();
     const membership = new Set((user.companyIds ?? []).map(String));
     const ids = new Set<string>();
     for (const group of groups) {
-      if (!(group.modelAccess ?? []).some(entry => entry.model === modelKey && entry[permission])) continue;
+      if (
+        !(group.modelAccess ?? []).some(
+          (entry) => entry.model === modelKey && entry[permission],
+        )
+      )
+        continue;
       for (const company of group.companyIds ?? []) {
         const id = String(company);
-        if ((!selected || selected === id) && (user.allowedToAllCompanies || membership.has(id))) ids.add(id);
+        if (
+          (!selected || selected === id) &&
+          (user.allowedToAllCompanies || membership.has(id))
+        )
+          ids.add(id);
       }
     }
-    return [...ids].map(id => new Types.ObjectId(id));
+    return [...ids].map((id) => new Types.ObjectId(id));
   }
 
   async resolveUserAccess(
@@ -140,11 +156,7 @@ export class AccessService {
     permission: ModelPermission,
     currentCompanyId?: string,
   ) {
-    const access = await this.getModelAccess(
-      user,
-      modelKey,
-      currentCompanyId,
-    );
+    const access = await this.getModelAccess(user, modelKey, currentCompanyId);
     if (!access[permission]) {
       throw new ForbiddenException(
         `You do not have ${permission} access to ${modelKey}.`,

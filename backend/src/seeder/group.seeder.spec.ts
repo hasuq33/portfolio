@@ -30,7 +30,15 @@ describe('GroupSeeder', () => {
           companyIds: [defaultCompanyId, secondCompanyId],
           menuItemIds: [...MENU_ITEM_IDS],
           modelAccess: expect.arrayContaining(
-            MODEL_ACCESS_KEYS.map((model) => expect.objectContaining({ model, read: true, create: true, write: true, delete: true })),
+            MODEL_ACCESS_KEYS.map((model) =>
+              expect.objectContaining({
+                model,
+                read: true,
+                create: true,
+                write: true,
+                delete: true,
+              }),
+            ),
           ),
         }),
       },

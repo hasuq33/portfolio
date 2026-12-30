@@ -1,9 +1,5 @@
+import { redirect } from "next/navigation";
 
-
-const page = () => {
-  return (
-    <div>page</div>
-  )
+export default function ChatsRedirectPage() {
+  redirect("/web/discuss");
 }
-
-export default page;

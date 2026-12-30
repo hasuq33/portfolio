@@ -5,6 +5,7 @@ import NextTopLoader from "nextjs-toploader";
 import "./global.css"
 import { AccountBoundary, UserProvider } from "@/context/UserContext";
 import { ViewSearchProvider } from "@/context/ViewSearchContext";
+import { DiscussProvider } from "@/context/DiscussContext";
 import { Poppins } from "next/font/google";
 
 const poppins = Poppins({
@@ -34,10 +35,12 @@ export default async function PortalLayout({children,}: {children: React.ReactNo
             <NextTopLoader showSpinner={false} />
             <UserProvider>
               <ViewSearchProvider>
+                <DiscussProvider>
                 <main className="h-screen overflow-hidden bg-gradient-to-br from-background via-muted/40 to-background">
                 <AccountBoundary>{children}</AccountBoundary>
                 
                 </main>
+                </DiscussProvider>
               </ViewSearchProvider>
             </UserProvider>
           </ThemeProvider>

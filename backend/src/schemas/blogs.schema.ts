@@ -7,17 +7,30 @@ export type BlogsDocument = HydratedDocument<Blogs>;
 export class Blogs {
   @Prop({ required: true, trim: true, maxlength: 200 }) title!: string;
   @Prop({ trim: true, maxlength: 400 }) subtitle?: string;
-  @Prop({ required: true, trim: true, maxlength: 160, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ }) slug!: string;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'BlogCategory', default: null }) categoryId?: Types.ObjectId | null;
+  @Prop({
+    required: true,
+    trim: true,
+    maxlength: 160,
+    match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  })
+  slug!: string;
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'BlogCategory',
+    default: null,
+  })
+  categoryId?: Types.ObjectId | null;
   @Prop({ type: String, default: '', maxlength: 500000 }) contentHtml!: string;
   @Prop({ type: Buffer, select: false }) coverImage?: Buffer;
   @Prop({ select: false }) coverImageMimeType?: string;
   @Prop({ default: false }) hasCoverImage!: boolean;
 
-  @Prop({ type: [MongooseSchema.Types.ObjectId],
+  @Prop({
+    type: [MongooseSchema.Types.ObjectId],
     ref: 'Attachment',
     default: [],
-    select: false })
+    select: false,
+  })
   contentAttachmentIds!: Types.ObjectId[];
 
   @Prop({ trim: true, maxlength: 200 }) metaTitle?: string;
@@ -28,7 +41,8 @@ export class Blogs {
   @Prop({ default: false }) hasOgImage!: boolean;
   @Prop({ default: false }) published!: boolean;
   @Prop({ type: Date }) publishedAt?: Date;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) createdBy?: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+  createdBy?: Types.ObjectId;
 }
 
 export const BlogsSchema = SchemaFactory.createForClass(Blogs);
